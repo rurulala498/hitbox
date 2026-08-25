@@ -1,0 +1,1099 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>HITBOX</title>
+<meta name="description" content="바디는 맞아야 하고, 본체는 맞으면 안 된다. 배치로 푸는 아케이드 액션." />
+<meta name="theme-color" content="#0B0B10" />
+<meta property="og:title" content="HITBOX" />
+<meta property="og:description" content="바디는 맞아야 하고, 본체는 맞으면 안 된다." />
+<meta property="og:type" content="website" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='11' fill='none' stroke='%234ECDC4' stroke-width='3'/><circle cx='27' cy='6' r='3' fill='%23FFD34D'/></svg>" />
+<style>
+  :root {
+    --bg: #0B0B10;
+    --body: #4ECDC4;
+    --core: #FFD34D;
+    --enemy: #E24B4A;
+    --hit: #FFFFFF;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: #000;
+    color: var(--hit);
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+      "Helvetica Neue", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overscroll-behavior: none;
+  }
+  body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    touch-action: none;
+  }
+  #wrap { width: 100%; max-width: 720px; }
+  #stage { position: relative; }
+  canvas {
+    display: block;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    background: var(--bg);
+    border-radius: 10px;
+    cursor: crosshair;
+    touch-action: none;
+  }
+  #hud {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 12px;
+    font: 500 14px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  #stats { display: flex; flex-wrap: wrap; gap: 20px; }
+  #score  { color: var(--hit); }
+  #lives  { color: var(--core); }
+  #wave   { color: var(--body); }
+  #best   { color: #6b7280; }
+  #score b { font-weight: 700; }
+  #help {
+    margin: 8px 0 0;
+    font-size: 12px;
+    color: #6b7280;
+  }
+
+  /* ── 화면 오버레이 ───────────────────────── */
+  #overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 5%;
+    pointer-events: none;
+  }
+  /* 활성 화면이 있을 때만 입력을 받는다 — 플레이 중에는 캔버스가 마우스를 그대로 받아야 한다 */
+  #overlay[data-screen="title"],
+  #overlay[data-screen="ranking"],
+  #overlay[data-screen="over"],
+  #overlay[data-screen="paused"] { pointer-events: auto; }
+
+  .screen {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    max-width: 380px;
+    text-align: center;
+  }
+  #overlay[data-screen="title"]   .screen[data-screen="title"],
+  #overlay[data-screen="ranking"] .screen[data-screen="ranking"],
+  #overlay[data-screen="over"]    .screen[data-screen="over"],
+  #overlay[data-screen="paused"]  .screen[data-screen="paused"] { display: flex; }
+
+  .logo {
+    margin: 0;
+    font: 800 clamp(34px, 9vw, 58px)/1 ui-sans-serif, system-ui, sans-serif;
+    letter-spacing: 0.12em;
+    color: var(--body);
+    text-shadow: 0 0 26px rgba(78, 205, 196, 0.45);
+  }
+  .ttl {
+    margin: 0;
+    font: 700 clamp(20px, 5vw, 28px)/1.2 ui-sans-serif, system-ui, sans-serif;
+    color: var(--hit);
+  }
+  .tag { margin: 0; font-size: clamp(12px, 3vw, 15px); color: #cbd5e1; }
+  .mini { margin: 0; font-size: clamp(11px, 2.6vw, 13px); color: #6b7280; line-height: 1.5; }
+  .err  { margin: 0; min-height: 16px; font-size: 12px; color: var(--enemy); }
+
+  .btns { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+  .btn {
+    padding: 11px 22px;
+    border: 1px solid #4b5563;
+    border-radius: 8px;
+    background: rgba(17, 24, 39, 0.7);
+    color: #e5e7eb;
+    font: 600 15px/1 inherit;
+    cursor: pointer;
+  }
+  .btn:hover { background: #1f2937; border-color: #6b7280; }
+  .btn:focus-visible { outline: 2px solid var(--body); outline-offset: 2px; }
+  .btn.primary {
+    border-color: var(--body);
+    background: rgba(78, 205, 196, 0.14);
+    color: var(--body);
+  }
+  .btn.primary:hover { background: rgba(78, 205, 196, 0.26); }
+  .btn:disabled { opacity: 0.5; cursor: default; }
+  .hud-btn { padding: 6px 12px; font-size: 12px; }
+
+  .final { margin: 0; font: 800 clamp(38px, 10vw, 56px)/1 ui-sans-serif, system-ui, sans-serif; }
+  .final small { font-size: 0.4em; font-weight: 600; color: #9ca3af; margin-left: 4px; }
+
+  .nickrow { display: flex; gap: 8px; width: 100%; }
+  #nick {
+    flex: 1;
+    min-width: 0;
+    padding: 11px 12px;
+    border: 1px solid #4b5563;
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.45);
+    color: #fff;
+    font: 500 15px/1 inherit;
+  }
+  #nick:focus { outline: none; border-color: var(--body); }
+  #nick::placeholder { color: #6b7280; }
+
+  .ranks {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    max-height: 46vh;
+    overflow-y: auto;
+    font: 500 13px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  .ranks li {
+    display: grid;
+    grid-template-columns: 28px 1fr auto auto;
+    gap: 10px;
+    align-items: center;
+    padding: 8px 10px;
+    border-radius: 6px;
+    text-align: left;
+  }
+  .ranks li:nth-child(odd) { background: rgba(255, 255, 255, 0.04); }
+  .ranks li.hi {
+    background: rgba(78, 205, 196, 0.18);
+    box-shadow: inset 0 0 0 1px rgba(78, 205, 196, 0.5);
+  }
+  .ranks .rk { color: #6b7280; text-align: right; }
+  .ranks .nm { color: #e5e7eb; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ranks .wv { color: var(--body); font-size: 11px; }
+  .ranks .sc { color: var(--core); font-weight: 700; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="stage">
+    <canvas id="c" aria-label="HITBOX 게임 화면"></canvas>
+    <div id="overlay" data-screen="title">
+
+      <section class="screen" data-screen="title">
+        <h1 class="logo">HITBOX</h1>
+        <p class="tag">바디는 맞히고, 본체는 피한다</p>
+        <div class="btns">
+          <button id="btn-start" class="btn primary" type="button">게임 시작</button>
+          <button id="btn-ranks" class="btn" type="button">랭킹 보기</button>
+        </div>
+        <p class="mini">WASD·방향키로 바디 이동 · 마우스로 본체 배치<br />붉은 조준선 위로 바디를 옮기고, 노란 본체는 선에서 떼어놓으세요</p>
+      </section>
+
+      <section class="screen" data-screen="ranking">
+        <h2 class="ttl">랭킹</h2>
+        <ol id="rank-list" class="ranks"></ol>
+        <p id="rank-empty" class="mini">아직 등록된 기록이 없습니다.</p>
+        <div class="btns">
+          <button id="btn-rank-close" class="btn" type="button">닫기</button>
+        </div>
+      </section>
+
+      <section class="screen" data-screen="over">
+        <h2 class="ttl">게임 오버</h2>
+        <p class="final"><span id="ov-score">0</span><small>점</small></p>
+        <p class="mini" id="ov-sub"></p>
+        <div class="nickrow">
+          <input id="nick" type="text" maxlength="8" placeholder="닉네임 (최대 8자)" autocomplete="off" spellcheck="false" aria-label="닉네임" />
+          <button id="btn-submit" class="btn primary" type="button">등록</button>
+        </div>
+        <p id="nick-err" class="err"></p>
+        <div class="btns">
+          <button id="btn-again" class="btn" type="button">다시 하기</button>
+          <button id="btn-skip" class="btn" type="button">건너뛰기</button>
+        </div>
+      </section>
+
+      <section class="screen" data-screen="paused">
+        <h2 class="ttl">일시정지</h2>
+        <p class="mini" id="pz-sub"></p>
+        <div class="btns">
+          <button id="btn-resume" class="btn primary" type="button">이어하기</button>
+          <button id="btn-quit" class="btn" type="button">나가기</button>
+        </div>
+        <p class="mini">나가면 현재 판의 점수는 랭킹에 등록되지 않습니다<br />ESC를 다시 누르면 이어서 진행합니다</p>
+      </section>
+
+    </div>
+  </div>
+  <div id="hud">
+    <div id="stats">
+      <span id="score">점수 <b>0</b></span>
+      <span id="lives">목숨 ●●●</span>
+      <span id="wave">웨이브 1</span>
+      <span id="best">최고 0</span>
+    </div>
+    <button id="btn-pause" class="btn hud-btn" type="button">‖ 일시정지</button>
+  </div>
+  <p id="help">WASD·방향키로 바디 이동 · 마우스로 본체 배치 — 붉은 조준선 위로 바디를 옮기고, 노란 본체는 선에서 떼어놓는다</p>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ── 상수 ────────────────────────────────── */
+  var W = 720, H = 540;
+  var BODY_R = 22, CORE_R = 5, CORE_PAD = 2, WARN_DIST = 18;
+  var BODY_MARGIN = 4;   // 해 검증 시 바디가 조준선을 "여유 있게" 물어야 하는 폭
+  var SAFE_MARGIN = 5;   // 해 검증 시 본체가 조준선에서 떨어져야 하는 추가 여유
+  var APPROACH = 0.7;    // 적 진입 연출 시간 (조준선은 이 시점부터 보인다)
+  var EDGE_M = 20;       // 조준선 원점을 놓을 화면 안쪽 여백
+  var TAU = Math.PI * 2;
+  var DEBUG = false;     // true 로 두면 생성기가 찾은 해 지점을 화면에 표시한다
+  var COL = {
+    bg: "#0B0B10",
+    body: "#4ECDC4",
+    core: "#FFD34D",
+    tether: "rgba(255,255,255,0.18)",
+    enemy: "#E24B4A",
+    hit: "#FFFFFF"
+  };
+
+  /* ── 랭킹 저장소 어댑터 ───────────────────
+     localStorage 구현. 전역 랭킹이 필요해지면 이 객체만 서버 구현으로 교체하면 된다.
+     load()/add() 가 Promise 를 돌려주므로 호출부는 그대로 둘 수 있다.
+       load()      -> Promise<Entry[]>
+       add(entry)  -> Promise<Entry[]>   (정렬·상위 MAX 개 정리된 전체 목록)
+     Entry = { name, score, wave, at }                                        */
+  var RankingStore = (function () {
+    var KEY = "hitbox.ranking.v1";
+    var BEST_KEY = "hitbox.best.v1";
+    var MAX = 20;
+    var memo = null;   // localStorage 가 막힌 환경(시크릿 모드 등)에서의 메모리 폴백
+
+    function read(key) {
+      try { return window.localStorage.getItem(key); } catch (err) { return null; }
+    }
+    function write(key, val) {
+      try { window.localStorage.setItem(key, val); return true; } catch (err) { return false; }
+    }
+
+    // 손상되거나 조작된 저장값을 걸러낸다
+    function sanitize(raw) {
+      if (!Array.isArray(raw)) return [];
+      var out = [];
+      for (var i = 0; i < raw.length; i++) {
+        var e = raw[i];
+        if (!e || typeof e.name !== "string") continue;
+        var score = Number(e.score), wave = Number(e.wave);
+        if (!isFinite(score) || !isFinite(wave)) continue;
+        var name = e.name.trim().slice(0, 8);
+        if (!name) continue;
+        out.push({
+          name: name,
+          score: Math.max(0, Math.floor(score)),
+          wave: Math.max(1, Math.floor(wave)),
+          at: typeof e.at === "string" ? e.at : ""
+        });
+      }
+      return out;
+    }
+
+    // 점수 내림차순, 동점이면 먼저 달성한 쪽이 위
+    function sortTrim(list) {
+      list.sort(function (a, b) {
+        if (b.score !== a.score) return b.score - a.score;
+        return a.at < b.at ? -1 : a.at > b.at ? 1 : 0;
+      });
+      return list.slice(0, MAX);
+    }
+
+    function all() {
+      if (memo) return memo.slice();
+      var txt = read(KEY);
+      if (!txt) return [];
+      try { return sortTrim(sanitize(JSON.parse(txt))); } catch (err) { return []; }
+    }
+
+    return {
+      load: function () { return Promise.resolve(all()); },
+      add: function (entry) {
+        var list = sortTrim(all().concat(sanitize([entry])));
+        if (write(KEY, JSON.stringify(list))) memo = null;
+        else memo = list;
+        return Promise.resolve(list);
+      },
+      getBest: function () {
+        var n = Number(read(BEST_KEY));
+        return isFinite(n) && n > 0 ? Math.floor(n) : 0;
+      },
+      setBest: function (n) { write(BEST_KEY, String(n)); }
+    };
+  })();
+
+  /* ── 난이도 ──────────────────────────────── */
+  var C1 = [0];
+  var C2 = [0, Math.PI];
+  var C3 = [0, TAU / 3, (TAU * 2) / 3];
+
+  function waveConfig(w) {
+    var c;
+    if (w <= 2)       c = { enemies: 2, L: 210, cores: C1, lock: 2.2 };
+    else if (w <= 5)  c = { enemies: 3, L: 190, cores: C1, lock: 2.0 };
+    else if (w <= 8)  c = { enemies: 3, L: 150, cores: C2, lock: 1.8 };
+    else if (w <= 12) c = { enemies: 4, L: 130, cores: C2, lock: 1.5 };
+    else if (w <= 17) c = { enemies: 5, L: 115, cores: C3, lock: 1.3 };
+    else {
+      var t = Math.min(1, (w - 18) / 10);
+      c = {
+        enemies: Math.round(5 + 2 * t),
+        L: Math.round(100 - 15 * t),
+        cores: C3,
+        lock: 1.15 - 0.15 * t
+      };
+    }
+    /* 예고 시간 안에 바디가 이동할 수 있는 거리.
+       종단속도 ≈497px/s, 가감속 정착에 ≈0.25s 소요된다. */
+    c.reach = Math.max(260, Math.min(900, 460 * (APPROACH + c.lock - 0.25)));
+    return c;
+  }
+
+  /* ── 기하 ────────────────────────────────── */
+  function rayDist(px, py, ox, oy, dx, dy) {
+    var t = Math.max(0, (px - ox) * dx + (py - oy) * dy);
+    var cx = ox + dx * t, cy = oy + dy * t;
+    return Math.hypot(px - cx, py - cy);
+  }
+
+  function maxRay(x, y, dx, dy, m) {
+    var t = Infinity;
+    if (dx > 1e-6) t = Math.min(t, (W - m - x) / dx);
+    else if (dx < -1e-6) t = Math.min(t, (m - x) / dx);
+    if (dy > 1e-6) t = Math.min(t, (H - m - y) / dy);
+    else if (dy < -1e-6) t = Math.min(t, (m - y) / dy);
+    return t;
+  }
+
+  function angDist(a, b) {
+    var d = Math.abs(a - b) % TAU;
+    return d > Math.PI ? TAU - d : d;
+  }
+
+  // 직선끼리의 각 차이 (방향이 반대여도 같은 직선으로 본다)
+  function lineSep(a, b) {
+    var d = Math.abs(a - b) % Math.PI;
+    return d > Math.PI / 2 ? Math.PI - d : d;
+  }
+
+  /* ── 조준선 생성 ─────────────────────────── */
+
+  /* (px,py) 를 지나고 방향이 ang 인 조준선을 만든다.
+     원점은 화면 안쪽 테두리로 역산해 적 삼각형이 화면 가장자리에 보이도록 한다. */
+  function makeRay(px, py, ang) {
+    var cs = Math.cos(ang), sn = Math.sin(ang);
+    var back = maxRay(px, py, -cs, -sn, EDGE_M);
+    if (!isFinite(back) || back < 0) back = 0;
+    var ox = px - cs * back, oy = py - sn * back;
+    return {
+      a: ang,
+      ox: ox, oy: oy, dx: cs, dy: sn,
+      sx: ox - cs * 200, sy: oy - sn * 200,   // 자기 발사선을 따라 미끄러져 들어온다
+      x: ox - cs * 200, y: oy - sn * 200,
+      reveal: 0
+    };
+  }
+
+  /* 이번 웨이브의 "정답 위치" 후보. 바디에서 reach 안쪽이면서 제자리는 아닌 지점. */
+  function pickSolutionPoint(b, reach) {
+    var pad = BODY_R + 10;
+    for (var i = 0; i < 30; i++) {
+      var x = pad + Math.random() * (W - pad * 2);
+      var y = pad + Math.random() * (H - pad * 2);
+      var d = Math.hypot(x - b.x, y - b.y);
+      if (d > reach || d < 40) continue;   // 이동을 강제한다 (제자리 해 배제)
+      return { x: x, y: y };
+    }
+    var a = Math.random() * TAU, dd = Math.max(60, Math.min(reach, 200));
+    return {
+      x: Math.max(pad, Math.min(W - pad, b.x + Math.cos(a) * dd)),
+      y: Math.max(pad, Math.min(H - pad, b.y + Math.sin(a) * dd))
+    };
+  }
+
+  /* 배치 검증기 — 바디를 P 에 두었을 때 모든 본체가 모든 조준선을 피하는
+     마우스 배치(방향 φ, 길이 r)가 실제로 존재하는지 기하로 직접 확인한다.
+     근사식이 아니라 rayDist 를 그대로 쓰므로 여기서 찾은 해는 진짜 해다. */
+  var PHI_STEPS = 180;
+  var R_RATIOS = [1, 0.8, 0.6, 0.4];
+
+  function findPlacement(P, rays, cfg) {
+    var j;
+    // 조건 1: 바디가 여유 있게 물리는 조준선이 최소 하나 있어야 한다
+    var hit = false;
+    for (j = 0; j < rays.length; j++) {
+      var r0 = rays[j];
+      if (rayDist(P.x, P.y, r0.ox, r0.oy, r0.dx, r0.dy) < BODY_R - BODY_MARGIN) { hit = true; break; }
+    }
+    if (!hit) return false;
+
+    // 조건 2: 모든 본체가 모든 조준선을 피하는 (φ, r) 조합이 존재해야 한다
+    var need = CORE_R + CORE_PAD + SAFE_MARGIN;
+    var cores = cfg.cores;
+    for (var s = 0; s < PHI_STEPS; s++) {
+      var phi = (s / PHI_STEPS) * TAU;
+      var ux = Math.cos(phi), uy = Math.sin(phi);
+      for (var ri = 0; ri < R_RATIOS.length; ri++) {
+        var len = cfg.L * R_RATIOS[ri];
+        var mx = ux * len, my = uy * len, ok = true;
+        for (var i = 0; i < cores.length && ok; i++) {
+          // updateCores() 와 반드시 같은 식이어야 검증과 실제 플레이가 어긋나지 않는다
+          var c = Math.cos(cores[i]), sn = Math.sin(cores[i]);
+          var cx = P.x + (mx * c - my * sn), cy = P.y + (mx * sn + my * c);
+          for (j = 0; j < rays.length; j++) {
+            var r1 = rays[j];
+            if (rayDist(cx, cy, r1.ox, r1.oy, r1.dx, r1.dy) < need) { ok = false; break; }
+          }
+        }
+        if (ok) return true;
+      }
+    }
+    return false;
+  }
+
+  /* 안전망 — 조준선 1개짜리 웨이브.
+     본체가 3개(120° 등분)여도 φ 를 30° 어긋나게 잡으면 세 본체 모두
+     라인에서 0.5·L 이상 떨어지므로 수학적으로 항상 풀린다. */
+  function fallbackThreats(cfg, b) {
+    var P = pickSolutionPoint(b, cfg.reach);
+    return { rays: [makeRay(P.x, P.y, Math.random() * TAU)], sol: P, tries: -1 };
+  }
+
+  /* 해가 될 지점 P 를 먼저 정하고 그 위로 조준선을 깐 뒤 검증한다.
+     완전 랜덤 생성 후 검증하는 방식은 고웨이브에서 실패율이 급격히 오른다. */
+  function generateThreats(cfg, b) {
+    var minSep = Math.PI / (cfg.enemies + 2);
+    for (var attempt = 1; attempt <= 60; attempt++) {
+      var P = pickSolutionPoint(b, cfg.reach);
+      var a0 = Math.random() * TAU;
+      var angs = [a0];
+      var rays = [makeRay(P.x, P.y, a0)];   // P 를 정확히 통과 → absorbed ≥ 1 달성 가능
+
+      for (var k = 1; k < cfg.enemies; k++) {
+        var a = Math.random() * TAU;
+        for (var t = 0; t < 40; t++) {
+          var cand = Math.random() * TAU, sep = true;
+          for (var q = 0; q < angs.length; q++) {
+            if (lineSep(cand, angs[q]) < minSep) { sep = false; break; }
+          }
+          if (sep) { a = cand; break; }
+        }
+        angs.push(a);
+        // 화면 안쪽 임의의 점을 지나는 직선 — 바디와는 무관하게 배치된다
+        var qx = 60 + Math.random() * (W - 120);
+        var qy = 60 + Math.random() * (H - 120);
+        rays.push(makeRay(qx, qy, a));
+      }
+
+      if (findPlacement(P, rays, cfg)) return { rays: rays, sol: P, tries: attempt };
+    }
+    return fallbackThreats(cfg, b);
+  }
+
+  /* ── 상태 ────────────────────────────────── */
+  var best = RankingStore.getBest();
+  var app = { state: "title" };
+  var g;
+
+  function newGame() {
+    return {
+      wave: 1, score: 0, lives: 3, best: best, over: false, overT: 0,
+      phase: "approach", t: 0, time: 0,
+      body: { x: W / 2, y: H / 2, vx: 0, vy: 0 },
+      mouse: { x: W / 2, y: H / 2 - 130 },
+      cfg: waveConfig(1),
+      enemies: [], cores: [], sol: null, aim: 0,
+      hitstop: 0, shake: 0, flash: 0, slow: 0,
+      squash: 0, squashAng: 0,
+      ghosts: [], popup: null
+    };
+  }
+
+  function pushBest(score) {
+    if (score > best) { best = score; RankingStore.setBest(best); }
+    g.best = best;
+  }
+
+  function setupWave() {
+    var cfg = waveConfig(g.wave);
+    g.cfg = cfg;
+    var made = generateThreats(cfg, g.body);
+    g.enemies = made.rays;
+    g.sol = made.sol;
+    if (DEBUG) console.log("wave", g.wave, "rays", made.rays.length, "tries", made.tries);
+
+    var n = g.enemies.length;
+    var stagger = n > 1 ? Math.min(0.06, 0.3 / (n - 1)) : 0;
+    g.enemies.forEach(function (e, i) { e.reveal = i * stagger; });   // 페이드인 연출용
+    g.phase = "approach";
+    g.t = 0;
+    g.ghosts = [];
+    g.popup = null;
+    g.aim = 0;
+  }
+
+  /* 본체 배치: 마우스−바디 벡터를 L로 클램프한 뒤 각자의 고정 각도만큼 회전 */
+  function updateCores() {
+    var b = g.body;
+    var mx = g.mouse.x - b.x, my = g.mouse.y - b.y;
+    var len = Math.hypot(mx, my), L = g.cfg.L;
+    if (len > L && len > 0) { mx = (mx / len) * L; my = (my / len) * L; }
+    g.cores = g.cfg.cores.map(function (a) {
+      var c = Math.cos(a), s = Math.sin(a);
+      return { x: b.x + (mx * c - my * s), y: b.y + (mx * s + my * c), warn: 0 };
+    });
+  }
+
+  /* 지금 발사되면 바디에 몇 발이 맞는지 — 적중이 자동이 아니므로 실시간 피드백이 필요하다 */
+  function updateAim() {
+    var n = 0, b = g.body;
+    for (var i = 0; i < g.enemies.length; i++) {
+      var e = g.enemies[i];
+      if (rayDist(b.x, b.y, e.ox, e.oy, e.dx, e.dy) < BODY_R) n++;
+    }
+    g.aim = n;
+  }
+
+  /* ── HUD ─────────────────────────────────── */
+  var elScore = document.querySelector("#score b");
+  var elLives = document.getElementById("lives");
+  var elWave  = document.getElementById("wave");
+  var elBest  = document.getElementById("best");
+
+  function sync() {
+    elScore.textContent = g.score;
+    elLives.textContent = "목숨 " + (g.lives > 0 ? "●".repeat(g.lives) : "—");
+    elWave.textContent = "웨이브 " + g.wave;
+    elBest.textContent = "최고 " + g.best;
+  }
+
+  /* ── 화면 전환 ───────────────────────────── */
+  var elOverlay   = document.getElementById("overlay");
+  var elBtnStart  = document.getElementById("btn-start");
+  var elBtnRanks  = document.getElementById("btn-ranks");
+  var elBtnClose  = document.getElementById("btn-rank-close");
+  var elBtnSubmit = document.getElementById("btn-submit");
+  var elBtnAgain  = document.getElementById("btn-again");
+  var elBtnSkip   = document.getElementById("btn-skip");
+  var elRankList  = document.getElementById("rank-list");
+  var elRankEmpty = document.getElementById("rank-empty");
+  var elNick      = document.getElementById("nick");
+  var elNickErr   = document.getElementById("nick-err");
+  var elOvScore   = document.getElementById("ov-score");
+  var elOvSub     = document.getElementById("ov-sub");
+  var elBtnPause  = document.getElementById("btn-pause");
+  var elBtnResume = document.getElementById("btn-resume");
+  var elBtnQuit   = document.getElementById("btn-quit");
+  var elPzSub     = document.getElementById("pz-sub");
+
+  var keys = {};
+
+  function showScreen(name) {
+    app.state = name;
+    elOverlay.dataset.screen = name;
+    keys = {};   // 화면 전환 중 눌려 있던 키 잔상 제거 (이어하기 시 자동 이동 방지)
+    elBtnPause.style.display = name === "playing" ? "block" : "none";
+    if (name === "over") {
+      elNick.value = "";
+      elNickErr.textContent = "";
+      elBtnSubmit.disabled = false;
+      setTimeout(function () { elNick.focus(); }, 0);
+    } else if (name === "title") {
+      setTimeout(function () { elBtnStart.focus(); }, 0);
+    } else if (name === "paused") {
+      setTimeout(function () { elBtnResume.focus(); }, 0);
+    }
+  }
+
+  // 닉네임은 반드시 textContent 로 넣는다 — innerHTML 을 쓰면 저장값이 그대로 실행된다
+  function renderRanks(list, hi) {
+    elRankList.textContent = "";
+    list.forEach(function (e, i) {
+      var li = document.createElement("li");
+      if (hi && e.at === hi.at && e.name === hi.name && e.score === hi.score) li.className = "hi";
+      var parts = [
+        ["rk", String(i + 1)],
+        ["nm", e.name],
+        ["wv", "W" + e.wave],
+        ["sc", String(e.score)]
+      ];
+      parts.forEach(function (p) {
+        var sp = document.createElement("span");
+        sp.className = p[0];
+        sp.textContent = p[1];
+        li.appendChild(sp);
+      });
+      elRankList.appendChild(li);
+    });
+    elRankEmpty.style.display = list.length ? "none" : "block";
+  }
+
+  function startGame() {
+    g = newGame();
+    setupWave();
+    updateCores();
+    updateAim();
+    sync();
+    showScreen("playing");
+  }
+
+  /* 일시정지 — 루프가 update() 를 건너뛰므로 상태 전환만으로 완전히 멈춘다.
+     loop() 는 매 프레임 last 를 갱신하므로 재개 시 dt 급증도 없다. */
+  function pauseGame() {
+    if (app.state !== "playing") return;
+    elPzSub.textContent = g.score + "점 · 웨이브 " + g.wave;
+    showScreen("paused");
+  }
+
+  function resumeGame() {
+    if (app.state !== "paused") return;
+    showScreen("playing");
+  }
+
+  function showGameOver() {
+    elOvScore.textContent = g.score;
+    elOvSub.textContent = "웨이브 " + g.wave + " 도달 · 최고 " + g.best + "점";
+    showScreen("over");
+  }
+
+  function openRanks(hi) {
+    RankingStore.load().then(function (list) {
+      renderRanks(list, hi || null);
+      showScreen("ranking");
+    });
+  }
+
+  function submitScore() {
+    if (app.state !== "over" || elBtnSubmit.disabled) return;
+    var name = elNick.value.trim().slice(0, 8);
+    if (!name) {
+      elNickErr.textContent = "닉네임을 입력해 주세요.";
+      elNick.focus();
+      return;
+    }
+    var entry = { name: name, score: g.score, wave: g.wave, at: new Date().toISOString() };
+    elBtnSubmit.disabled = true;
+    RankingStore.add(entry).then(function (list) {
+      renderRanks(list, entry);
+      showScreen("ranking");
+    });
+  }
+
+  elBtnStart.addEventListener("click", startGame);
+  elBtnAgain.addEventListener("click", startGame);
+  elBtnRanks.addEventListener("click", function () { openRanks(null); });
+  elBtnClose.addEventListener("click", function () { showScreen("title"); });
+  elBtnSkip.addEventListener("click", function () { showScreen("title"); });
+  elBtnSubmit.addEventListener("click", submitScore);
+  // blur: 포커스가 남으면 재개 후 Space·Enter 로 다시 눌릴 수 있다
+  elBtnPause.addEventListener("click", function () { elBtnPause.blur(); pauseGame(); });
+  elBtnResume.addEventListener("click", resumeGame);
+  elBtnQuit.addEventListener("click", function () { showScreen("title"); });
+
+  /* ── 캔버스 ──────────────────────────────── */
+  var canvas = document.getElementById("c");
+  var ctx = canvas.getContext("2d");
+  var dpr = 1;
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = W * dpr;
+    canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  resize();
+  window.addEventListener("resize", resize);
+
+  /* ── 입력 ────────────────────────────────── */
+  var blocked = { ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1, " ": 1 };
+
+  window.addEventListener("keydown", function (e) {
+    var tag = e.target && e.target.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA") {
+      if (e.key === "Enter") submitScore();   // 닉네임 입력 중에는 게임 키를 먹지 않는다
+      return;
+    }
+    // ESC 처리는 여기 한 곳에 모은다
+    if (e.key === "Escape") {
+      if (app.state === "playing") pauseGame();
+      else if (app.state === "paused") resumeGame();
+      else if (app.state === "ranking" || app.state === "over") showScreen("title");
+      return;
+    }
+    if (app.state === "playing") {
+      keys[e.key.toLowerCase()] = true;
+      if (blocked[e.key]) e.preventDefault();
+      return;
+    }
+    if (app.state === "title" && (e.key === "Enter" || e.key === " ")) {
+      e.preventDefault();
+      startGame();
+    }
+  });
+  window.addEventListener("keyup", function (e) { keys[e.key.toLowerCase()] = false; });
+  window.addEventListener("blur", function () { keys = {}; });
+
+  function toCanvas(cx, cy) {
+    var r = canvas.getBoundingClientRect();
+    g.mouse.x = (cx - r.left) * (W / r.width);
+    g.mouse.y = (cy - r.top) * (H / r.height);
+  }
+  canvas.addEventListener("mousemove", function (e) { toCanvas(e.clientX, e.clientY); });
+  function onTouch(e) {
+    if (!e.touches[0]) return;
+    toCanvas(e.touches[0].clientX, e.touches[0].clientY);
+    e.preventDefault();
+  }
+  canvas.addEventListener("touchstart", onTouch, { passive: false });
+  canvas.addEventListener("touchmove", onTouch, { passive: false });
+
+  /* ── 판정 ────────────────────────────────── */
+  function resolve() {
+    var absorbed = 0, coreHit = false, hx = 0, hy = 0;
+    for (var i = 0; i < g.enemies.length; i++) {
+      var e = g.enemies[i];
+      g.ghosts.push({ ox: e.ox, oy: e.oy, dx: e.dx, dy: e.dy, t: 0 });
+      if (rayDist(g.body.x, g.body.y, e.ox, e.oy, e.dx, e.dy) < BODY_R) {
+        absorbed++; hx += e.dx; hy += e.dy;
+      }
+      for (var j = 0; j < g.cores.length; j++) {
+        var c = g.cores[j];
+        if (rayDist(c.x, c.y, e.ox, e.oy, e.dx, e.dy) < CORE_R + CORE_PAD) coreHit = true;
+      }
+    }
+
+    if (coreHit || absorbed === 0) {
+      g.flash = 1;
+      g.slow = 0.4;
+      g.lives -= 1;
+      g.popup = { text: coreHit ? "본체 피격" : "빗나감", fail: true, t: 0 };
+      if (g.lives <= 0) {
+        g.lives = 0;
+        g.over = true;
+        g.overT = 0;
+        pushBest(g.score);
+      }
+      g.phase = "fail";
+      g.t = 0;
+    } else {
+      var gain = absorbed * absorbed;
+      g.score += gain;
+      pushBest(g.score);
+      g.hitstop = Math.min(0.14, 0.06 + (absorbed - 1) * 0.02);
+      g.shake = Math.min(14, 4 + (absorbed - 1) * 2.5);
+      g.squash = 1;
+      g.squashAng = Math.atan2(hy, hx);
+      g.popup = { text: "+" + gain, fail: false, t: 0 };
+      g.phase = "result";
+      g.t = 0;
+    }
+    sync();
+  }
+
+  /* ── 갱신 ────────────────────────────────── */
+  function update(dt) {
+    g.time += dt;
+
+    for (var i = 0; i < g.ghosts.length; i++) g.ghosts[i].t += dt;
+    g.ghosts = g.ghosts.filter(function (gh) { return gh.t < 0.2; });
+    g.shake *= Math.pow(0.001, dt);
+    g.flash = Math.max(0, g.flash - dt * 3.2);
+    g.squash = Math.max(0, g.squash - dt / 0.15);
+    if (g.popup) g.popup.t += dt;
+
+    if (g.hitstop > 0) { g.hitstop -= dt; return; }
+
+    // 사망 연출을 다 보여준 뒤 게임 오버 화면으로 넘어간다
+    if (g.over) {
+      g.overT += dt;
+      updateCores();
+      if (g.overT >= 1.0) showGameOver();
+      return;
+    }
+
+    var sdt = g.slow > 0 ? dt * 0.35 : dt;
+    g.slow = Math.max(0, g.slow - dt);
+
+    // 바디 이동
+    var ix = 0, iy = 0;
+    if (keys["a"] || keys["arrowleft"])  ix -= 1;
+    if (keys["d"] || keys["arrowright"]) ix += 1;
+    if (keys["w"] || keys["arrowup"])    iy -= 1;
+    if (keys["s"] || keys["arrowdown"])  iy += 1;
+    var il = Math.hypot(ix, iy);
+    if (il > 0) { ix /= il; iy /= il; }
+
+    var b = g.body, step = sdt * 60;
+    b.vx += ix * 1.35 * step;
+    b.vy += iy * 1.35 * step;
+    var damp = Math.pow(0.86, step);
+    b.vx *= damp; b.vy *= damp;
+    b.x = Math.max(BODY_R, Math.min(W - BODY_R, b.x + b.vx * step));
+    b.y = Math.max(BODY_R, Math.min(H - BODY_R, b.y + b.vy * step));
+
+    updateCores();
+    g.t += sdt;
+
+    if (g.phase === "approach") {
+      var p = Math.min(1, g.t / APPROACH);
+      var e2 = 1 - Math.pow(1 - p, 3);
+      for (var k = 0; k < g.enemies.length; k++) {
+        var en = g.enemies[k];
+        en.x = en.sx + (en.ox - en.sx) * e2;
+        en.y = en.sy + (en.oy - en.sy) * e2;
+      }
+      updateAim();
+      warnCores();
+      if (g.t >= APPROACH) { g.phase = "lock"; g.t = 0; }
+
+    } else if (g.phase === "lock") {
+      updateAim();
+      warnCores();
+      if (g.t >= g.cfg.lock) { g.phase = "fire"; g.t = 0; resolve(); }
+
+    } else if (g.phase === "fire") {
+      if (g.t >= 0.25) { g.phase = "result"; g.t = 0; }
+
+    } else if (g.phase === "result") {
+      if (g.t >= 0.5) { g.wave += 1; setupWave(); updateCores(); updateAim(); sync(); }
+
+    } else if (g.phase === "fail") {
+      if (g.t >= 0.9) { setupWave(); updateCores(); updateAim(); }
+    }
+  }
+
+  // 본체가 조준선에 너무 가까우면 경고
+  function warnCores() {
+    for (var n = 0; n < g.cores.length; n++) {
+      var c = g.cores[n], md = Infinity;
+      for (var q = 0; q < g.enemies.length; q++) {
+        var ee = g.enemies[q];
+        md = Math.min(md, rayDist(c.x, c.y, ee.ox, ee.oy, ee.dx, ee.dy));
+      }
+      c.warn = md < WARN_DIST ? 1 : 0;
+    }
+  }
+
+  /* ── 그리기 ──────────────────────────────── */
+  var FAR = 1800;
+
+  // 웨이브 시작부터 발사까지의 예고 진행도 (0 → 1)
+  function telegraphP() {
+    var total = APPROACH + g.cfg.lock;
+    if (g.phase === "approach") return Math.min(1, g.t / total);
+    if (g.phase === "lock") return Math.min(1, (APPROACH + g.t) / total);
+    return 1;
+  }
+
+  function draw() {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = COL.bg;
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.save();
+    if (g.shake > 0.3) {
+      ctx.translate((Math.random() - 0.5) * g.shake, (Math.random() - 0.5) * g.shake);
+    }
+
+    var b = g.body, i;
+    var telegraph = g.phase === "approach" || g.phase === "lock" || g.phase === "fire";
+
+    // 조준선 — 웨이브 시작(approach)부터 보인다
+    if (telegraph) {
+      var p = telegraphP();
+      var elapsed = g.phase === "approach" ? g.t : APPROACH + g.t;
+      for (i = 0; i < g.enemies.length; i++) {
+        var e = g.enemies[i];
+        var rv = Math.max(0, Math.min(1, (elapsed - e.reveal) / 0.25));
+        if (rv <= 0) continue;
+        var jit = p > 0.85 ? (Math.random() - 0.5) * 1.6 : 0;
+        ctx.strokeStyle = COL.enemy;
+        ctx.globalAlpha = rv * (0.22 + 0.68 * p);
+        ctx.lineWidth = 1 + 2 * p;
+        ctx.beginPath();
+        ctx.moveTo(e.x + jit, e.y);
+        ctx.lineTo(e.x + e.dx * FAR + jit, e.y + e.dy * FAR);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    // 발사 잔상
+    for (i = 0; i < g.ghosts.length; i++) {
+      var gh = g.ghosts[i], qq = 1 - gh.t / 0.2;
+      ctx.strokeStyle = COL.hit;
+      ctx.globalAlpha = qq * 0.85;
+      ctx.lineWidth = 1 + 5 * qq;
+      ctx.beginPath();
+      ctx.moveTo(gh.ox, gh.oy);
+      ctx.lineTo(gh.ox + gh.dx * FAR, gh.oy + gh.dy * FAR);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+
+    // 적 — 실제 발사 방향을 향한다
+    for (i = 0; i < g.enemies.length; i++) {
+      var en = g.enemies[i];
+      ctx.save();
+      ctx.translate(en.x, en.y);
+      ctx.rotate(Math.atan2(en.dy, en.dx));
+      ctx.fillStyle = COL.enemy;
+      ctx.globalAlpha = g.phase === "approach" ? 0.6 : 1;
+      ctx.beginPath();
+      ctx.moveTo(11, 0);
+      ctx.lineTo(-7, 7);
+      ctx.lineTo(-7, -7);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+
+    // 디버그: 생성기가 찾은 해 지점
+    if (DEBUG && g.sol) {
+      ctx.strokeStyle = "rgba(120,255,120,0.6)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(g.sol.x, g.sol.y, BODY_R, 0, TAU);
+      ctx.stroke();
+    }
+
+    // 줄
+    ctx.strokeStyle = COL.tether;
+    ctx.lineWidth = 1;
+    for (i = 0; i < g.cores.length; i++) {
+      ctx.beginPath();
+      ctx.moveTo(b.x, b.y);
+      ctx.lineTo(g.cores[i].x, g.cores[i].y);
+      ctx.stroke();
+    }
+
+    // 바디 (맞은 방향으로 찌그러짐 / 조준 여부에 따라 밝기 변화)
+    var aimed = g.aim > 0;
+    var bodyCol = aimed ? COL.hit : COL.body;
+    var sc = 1 - 0.18 * g.squash;
+    ctx.save();
+    ctx.translate(b.x, b.y);
+    ctx.rotate(g.squashAng);
+    ctx.scale(sc, 1 + (1 - sc) * 0.7);
+    ctx.shadowColor = bodyCol;
+    ctx.shadowBlur = aimed ? 30 : 16;
+    ctx.fillStyle = COL.body;
+    ctx.globalAlpha = aimed ? 0.3 : 0.14;
+    ctx.beginPath();
+    ctx.arc(0, 0, BODY_R, 0, TAU);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.lineWidth = aimed ? 3.5 : 2;
+    ctx.strokeStyle = bodyCol;
+    ctx.beginPath();
+    ctx.arc(0, 0, BODY_R, 0, TAU);
+    ctx.stroke();
+    ctx.restore();
+    ctx.shadowBlur = 0;
+
+    // 본체
+    for (i = 0; i < g.cores.length; i++) {
+      var c = g.cores[i];
+      var danger = c.warn && Math.floor(g.time * 14) % 2 === 0;
+      ctx.fillStyle = danger ? COL.enemy : COL.core;
+      ctx.shadowColor = danger ? COL.enemy : COL.core;
+      ctx.shadowBlur = danger ? 16 : 10;
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, CORE_R, 0, TAU);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      if (danger) {
+        ctx.strokeStyle = COL.enemy;
+        ctx.globalAlpha = 0.6;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(c.x, c.y, CORE_R + 6, 0, TAU);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+    }
+
+    // 조준 상태 표시 — 지금 발사되면 몇 점인지 / 빗나가는지
+    if (telegraph && !g.over) {
+      var ay = b.y + BODY_R + 20;
+      if (ay > H - 8) ay = b.y - BODY_R - 12;
+      ctx.textAlign = "center";
+      ctx.font = "700 15px ui-sans-serif, system-ui, sans-serif";
+      if (aimed) {
+        ctx.fillStyle = COL.hit;
+        ctx.fillText("+" + (g.aim * g.aim), b.x, ay);
+      } else {
+        ctx.fillStyle = COL.enemy;
+        ctx.globalAlpha = 0.5 + 0.5 * Math.abs(Math.sin(g.time * 6));
+        ctx.fillText("미조준", b.x, ay);
+        ctx.globalAlpha = 1;
+      }
+    }
+
+    // 점수 팝업
+    if (g.popup && g.popup.t < 0.9) {
+      var pq = 1 - g.popup.t / 0.9;
+      ctx.globalAlpha = Math.min(1, pq * 2);
+      ctx.fillStyle = g.popup.fail ? COL.enemy : COL.hit;
+      ctx.font = "600 20px ui-sans-serif, system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(g.popup.text, b.x, b.y - 40 - (1 - pq) * 22);
+      ctx.globalAlpha = 1;
+    }
+
+    ctx.restore();
+
+    // 실패 플래시
+    if (g.flash > 0) {
+      ctx.fillStyle = COL.enemy;
+      ctx.globalAlpha = Math.min(0.5, g.flash * 0.5);
+      ctx.fillRect(0, 0, W, H);
+      ctx.globalAlpha = 1;
+    }
+
+    // 화면(타이틀·랭킹·게임오버)이 떠 있을 때는 필드를 배경으로 눌러준다
+    if (app.state !== "playing") {
+      ctx.fillStyle = COL.bg;
+      ctx.globalAlpha = 0.86;
+      ctx.fillRect(0, 0, W, H);
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  /* ── 루프 ────────────────────────────────── */
+  var last = performance.now();
+  function loop(now) {
+    var dt = Math.min(0.033, (now - last) / 1000);
+    last = now;
+    if (app.state === "playing") update(dt);
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  // 부팅: 게임을 시작하지 않고 타이틀 화면부터 보여준다
+  g = newGame();
+  sync();
+  showScreen("title");
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

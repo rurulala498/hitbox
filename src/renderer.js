@@ -4,12 +4,48 @@
   var canvas = document.getElementById("c");
   var ctx = canvas.getContext("2d");
   var dpr = 1;
+  var fieldCanvas = document.createElement("canvas");
+  var fieldCtx = fieldCanvas.getContext("2d");
+
+  // 정적인 필드 장식은 크기 변경 때만 생성해 매 프레임 gradient 생성을 피한다.
+  function buildField() {
+    fieldCanvas.width = W;
+    fieldCanvas.height = H;
+    fieldCtx.fillStyle = "#05070B";
+    fieldCtx.fillRect(0, 0, W, H);
+
+    var glow = fieldCtx.createRadialGradient(W * 0.5, H * 0.5, 8, W * 0.5, H * 0.5, W * 0.62);
+    glow.addColorStop(0, "rgba(24,150,171,0.115)");
+    glow.addColorStop(0.48, "rgba(10,65,79,0.045)");
+    glow.addColorStop(1, "rgba(0,0,0,0)");
+    fieldCtx.fillStyle = glow;
+    fieldCtx.fillRect(0, 0, W, H);
+
+    fieldCtx.lineWidth = 1;
+    for (var x = 0; x <= W; x += 36) {
+      fieldCtx.strokeStyle = x % 144 === 0 ? "rgba(52,210,224,0.060)" : "rgba(52,210,224,0.026)";
+      fieldCtx.beginPath();
+      fieldCtx.moveTo(x + 0.5, 0);
+      fieldCtx.lineTo(x + 0.5, H);
+      fieldCtx.stroke();
+    }
+    for (var y = 0; y <= H; y += 36) {
+      fieldCtx.strokeStyle = y % 144 === 0 ? "rgba(52,210,224,0.060)" : "rgba(52,210,224,0.026)";
+      fieldCtx.beginPath();
+      fieldCtx.moveTo(0, y + 0.5);
+      fieldCtx.lineTo(W, y + 0.5);
+      fieldCtx.stroke();
+    }
+    fieldCtx.fillStyle = "rgba(255,255,255,0.010)";
+    for (y = 2; y < H; y += 4) fieldCtx.fillRect(0, y, W, 1);
+  }
 
   function resize() {
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = W * dpr;
     canvas.height = H * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    buildField();
   }
   resize();
   window.addEventListener("resize", resize);
@@ -18,6 +54,88 @@
   var FAR = 1800;
   var SOLID_DASH = [];
   var APPROACH_DASH = [7, 9];
+
+  function rayPath(x, y, dx, dy, jitter) {
+    ctx.beginPath();
+    ctx.moveTo(x + jitter, y);
+    ctx.lineTo(x + dx * FAR + jitter, y + dy * FAR);
+  }
+
+  function drawNeonRay(x, y, dx, dy, jitter, alpha, locked) {
+    ctx.strokeStyle = COL.enemy;
+    ctx.globalAlpha = alpha * (locked ? 0.13 : 0.07);
+    ctx.lineWidth = locked ? 9 : 6;
+    rayPath(x, y, dx, dy, jitter);
+    ctx.stroke();
+
+    ctx.globalAlpha = alpha * (locked ? 0.45 : 0.30);
+    ctx.lineWidth = locked ? 4 : 2.6;
+    rayPath(x, y, dx, dy, jitter);
+    ctx.stroke();
+
+    ctx.strokeStyle = locked ? "#FF9B96" : "#F05A57";
+    ctx.globalAlpha = alpha;
+    ctx.lineWidth = locked ? 1.45 : 0.9;
+    rayPath(x, y, dx, dy, jitter);
+    ctx.stroke();
+  }
+
+  function drawEnemyEmitter(x, y, dx, dy, hidden, locked, alpha, recoil) {
+    ctx.save();
+    if (hidden) {
+      ctx.translate(x, y);
+      var memoryPulse = 0.5 + 0.5 * Math.abs(Math.sin(g.time * 8));
+      ctx.strokeStyle = COL.enemy;
+      ctx.globalAlpha = alpha * (0.12 + memoryPulse * 0.08);
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(0, 0, 8 + memoryPulse * 2, 0, TAU);
+      ctx.stroke();
+      ctx.globalAlpha = alpha * (0.46 + memoryPulse * 0.26);
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 5 + memoryPulse * 2, 0, TAU);
+      ctx.stroke();
+      ctx.fillStyle = COL.enemy;
+      ctx.globalAlpha = alpha * 0.65;
+      ctx.beginPath();
+      ctx.arc(0, 0, 1.7, 0, TAU);
+      ctx.fill();
+      ctx.restore();
+      return;
+    }
+
+    ctx.translate(x - dx * recoil, y - dy * recoil);
+    ctx.rotate(Math.atan2(dy, dx));
+    ctx.strokeStyle = COL.enemy;
+    ctx.globalAlpha = alpha * (locked ? 0.15 : 0.08);
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(13, 0); ctx.lineTo(5, 10); ctx.lineTo(-8, 8);
+    ctx.lineTo(-12, 0); ctx.lineTo(-8, -8); ctx.lineTo(5, -10); ctx.closePath();
+    ctx.stroke();
+
+    ctx.globalAlpha = alpha * (locked ? 0.95 : 0.62);
+    ctx.lineWidth = locked ? 1.7 : 1.2;
+    ctx.beginPath();
+    ctx.moveTo(13, 0); ctx.lineTo(5, 10); ctx.lineTo(-8, 8);
+    ctx.lineTo(-12, 0); ctx.lineTo(-8, -8); ctx.lineTo(5, -10); ctx.closePath();
+    ctx.stroke();
+    ctx.globalAlpha = alpha * 0.54;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(0, 0, 5.2, 0, TAU);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(4, -3.5); ctx.lineTo(9.5, 0); ctx.lineTo(4, 3.5);
+    ctx.stroke();
+    ctx.fillStyle = locked ? COL.hit : COL.enemy;
+    ctx.globalAlpha = alpha * (locked ? 1 : 0.72);
+    ctx.beginPath();
+    ctx.arc(0, 0, locked ? 2.3 : 1.7, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+  }
 
   // 웨이브 시작부터 발사까지의 예고 진행도 (0 → 1)
   function telegraphP() {
@@ -29,8 +147,7 @@
 
   function draw() {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = COL.bg;
-    ctx.fillRect(0, 0, W, H);
+    ctx.drawImage(fieldCanvas, 0, 0, W, H);
 
     ctx.save();
     if (g.shake > 0.3) {
@@ -59,13 +176,8 @@
         var jit = p > 0.85 ? (Math.random() - 0.5) * 1.6 : 0;
         var patternAlpha = AttackPatterns.lineAlpha(e, g.phase, g.t, g.cfg.lock);
         if (patternAlpha > 0) {
-          ctx.strokeStyle = COL.enemy;
-          ctx.globalAlpha = (locked ? rv * (0.74 + 0.18 * lockPulse) : rv * (0.18 + 0.26 * p)) * patternAlpha;
-          ctx.lineWidth = locked ? 2.2 + 0.8 * lockPulse : 1.1;
-          ctx.beginPath();
-          ctx.moveTo(viewX + jit, viewY);
-          ctx.lineTo(viewX + viewDx * FAR + jit, viewY + viewDy * FAR);
-          ctx.stroke();
+          var rayAlpha = (locked ? rv * (0.72 + 0.16 * lockPulse) : rv * (0.18 + 0.24 * p)) * patternAlpha;
+          drawNeonRay(viewX, viewY, viewDx, viewDy, jit, rayAlpha, locked);
         }
         AttackPatterns.drawCue(ctx, e, g.phase, g.t, g.cfg.lock, g.time);
       }
@@ -97,39 +209,8 @@
       var enemyDy = en.viewDy === undefined ? en.dy : en.viewDy;
       var directionHidden = AttackPatterns.withholdsFeedback(en, g.phase, g.t, g.cfg.lock);
       var recoil = GameEffects.recoilLevel() * 4;
-      ctx.save();
-      if (directionHidden) {
-        ctx.translate(enemyX, enemyY);
-        var memoryPulse = 0.5 + 0.5 * Math.abs(Math.sin(g.time * 8));
-        ctx.strokeStyle = COL.enemy;
-        ctx.globalAlpha = 0.42 + memoryPulse * 0.28;
-        ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        ctx.arc(0, 0, 5 + memoryPulse * 2, 0, TAU);
-        ctx.stroke();
-        ctx.fillStyle = COL.enemy;
-        ctx.globalAlpha = 0.55;
-        ctx.beginPath();
-        ctx.arc(0, 0, 1.8, 0, TAU);
-        ctx.fill();
-      } else {
-        ctx.translate(enemyX - enemyDx * recoil, enemyY - enemyDy * recoil);
-        ctx.rotate(Math.atan2(enemyDy, enemyDx));
-        ctx.fillStyle = COL.enemy;
-        ctx.globalAlpha = g.phase === "approach" ? 0.6 : 1;
-        ctx.beginPath();
-        ctx.moveTo(11, 0);
-        ctx.lineTo(-7, 7);
-        ctx.lineTo(-7, -7);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = locked ? COL.hit : COL.enemy;
-        ctx.globalAlpha = locked ? 0.9 : 0.45;
-        ctx.beginPath();
-        ctx.arc(10.5, 0, locked ? 2.8 : 1.8, 0, TAU);
-        ctx.fill();
-      }
-      ctx.restore();
+      drawEnemyEmitter(enemyX, enemyY, enemyDx, enemyDy, directionHidden, locked,
+        g.phase === "approach" ? 0.72 : 1, recoil);
     }
     ctx.globalAlpha = 1;
 
@@ -168,10 +249,25 @@
     ctx.translate(b.x, b.y);
     ctx.rotate(g.squashAng);
     ctx.scale(sc, 1 + (1 - sc) * 0.7);
-    ctx.shadowColor = bodyCol;
-    ctx.shadowBlur = bodyReady ? Math.min(30, 18 + g.aim * 4) : 14;
+
+    // 넓은 halo → 분절 accent → 실제 BODY_R 실루엣 순으로 중심을 선명하게 유지한다.
+    ctx.strokeStyle = bodyCol;
+    ctx.globalAlpha = bodyReady ? 0.10 : 0.055;
+    ctx.lineWidth = bodyReady ? 10 : 7;
+    ctx.beginPath();
+    ctx.arc(0, 0, BODY_R + 5, 0, TAU);
+    ctx.stroke();
+    ctx.globalAlpha = bodyReady ? 0.7 : aimed ? 0.42 : 0.28;
+    ctx.lineWidth = 1.2;
+    for (var si = 0; si < 8; si++) {
+      var sa = -Math.PI / 2 + si * TAU / 8;
+      ctx.beginPath();
+      ctx.arc(0, 0, BODY_R + 5, sa + 0.10, sa + 0.43);
+      ctx.stroke();
+    }
+
     ctx.fillStyle = COL.body;
-    ctx.globalAlpha = bodyReady ? 0.26 : aimed ? 0.2 : 0.12;
+    ctx.globalAlpha = bodyReady ? 0.22 : aimed ? 0.16 : 0.09;
     ctx.beginPath();
     ctx.arc(0, 0, BODY_R, 0, TAU);
     ctx.fill();
@@ -184,14 +280,13 @@
       ctx.fill();
     }
     ctx.globalAlpha = 1;
-    ctx.lineWidth = bodyReady ? 3.4 : aimed ? 2.6 : 2;
+    ctx.lineWidth = bodyReady ? 3.1 : aimed ? 2.4 : 2;
     ctx.strokeStyle = bodyCol;
     ctx.beginPath();
     ctx.arc(0, 0, BODY_R, 0, TAU);
     ctx.stroke();
 
     // 작은 내부 표식은 바디 중심을, 안쪽 눈금은 현재 맞은 공격선 수를 나타낸다
-    ctx.shadowBlur = 0;
     ctx.strokeStyle = bodyCol;
     ctx.globalAlpha = bodyReady ? 0.9 : 0.55;
     ctx.lineWidth = 1;
@@ -218,22 +313,26 @@
     }
     ctx.globalAlpha = 1;
     ctx.restore();
-    ctx.shadowBlur = 0;
 
     // 코어 — 실제 반지름은 유지하고 외부 링과 표식으로 위험 상태만 강조한다
     for (i = 0; i < g.cores.length; i++) {
       var c = g.cores[i];
       var dangerBlink = c.warn && Math.floor(g.time * 14) % 2 === 0;
+      var dangerPulse = c.warn ? 0.5 + 0.5 * Math.abs(Math.sin(g.time * 9)) : 0;
+      ctx.strokeStyle = c.warn ? COL.enemy : COL.core;
+      ctx.globalAlpha = c.warn ? 0.08 + dangerPulse * 0.08 : 0.055;
+      ctx.lineWidth = c.warn ? 9 : 7;
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, CORE_R + 4, 0, TAU);
+      ctx.stroke();
       ctx.fillStyle = dangerBlink ? COL.enemy : COL.core;
-      ctx.shadowColor = c.warn ? COL.enemy : COL.core;
-      ctx.shadowBlur = c.warn ? 16 : 10;
+      ctx.globalAlpha = 1;
       ctx.beginPath();
       ctx.arc(c.x, c.y, CORE_R, 0, TAU);
       ctx.fill();
-      ctx.shadowBlur = 0;
       ctx.strokeStyle = c.warn ? COL.enemy : COL.core;
-      ctx.globalAlpha = c.warn ? 0.95 : 0.5;
-      ctx.lineWidth = c.warn ? 2 : 1;
+      ctx.globalAlpha = c.warn ? 0.96 : 0.58;
+      ctx.lineWidth = c.warn ? 2 : 1.2;
       ctx.beginPath();
       ctx.arc(c.x, c.y, CORE_R + (c.warn ? 5 : 3), 0, TAU);
       ctx.stroke();
@@ -244,13 +343,14 @@
       ctx.fill();
       if (c.warn) {
         ctx.strokeStyle = COL.enemy;
-        ctx.globalAlpha = 0.9;
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.moveTo(c.x - 3.5, c.y - 13);
-        ctx.lineTo(c.x, c.y - 16);
-        ctx.lineTo(c.x + 3.5, c.y - 13);
-        ctx.stroke();
+        ctx.globalAlpha = 0.58 + dangerPulse * 0.38;
+        ctx.lineWidth = 1.4;
+        for (var ci = 0; ci < 4; ci++) {
+          var ca = -Math.PI / 2 + ci * TAU / 4;
+          ctx.beginPath();
+          ctx.arc(c.x, c.y, CORE_R + 8, ca - 0.22, ca + 0.22);
+          ctx.stroke();
+        }
       }
       ctx.globalAlpha = 1;
     }

@@ -79,7 +79,7 @@
       var gain = shot.score;
       GameEffects.bodyHit(g.body, shot, shot.fullAbsorb);
       GameEffects.waveClear(g.wave);
-      GameAudio.bodyHit(absorbed);
+      GameAudio.bodyHit(absorbed, shot.fullAbsorb);
       GameAudio.waveClear();
       g.score += gain;
       pushBest(g.score);

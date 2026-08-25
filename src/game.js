@@ -28,6 +28,7 @@
   function startTutorialGame() {
     GameAudio.unlock();
     GameEffects.reset();
+    AttackPatterns.reset();
     g = newGame();
     Tutorial.start();
     sync();
@@ -60,7 +61,7 @@
   // blur: 포커스가 남으면 재개 후 Space·Enter 로 다시 눌릴 수 있다
   elBtnPause.addEventListener("click", function () { elBtnPause.blur(); pauseGame(); });
   elBtnResume.addEventListener("click", resumeGame);
-  elBtnQuit.addEventListener("click", function () { Tutorial.stop(); showScreen("title"); });
+  elBtnQuit.addEventListener("click", function () { Tutorial.stop(); AttackPatterns.reset(); showScreen("title"); });
 
   /* ── 갱신 ────────────────────────────────── */
   function update(dt) {
@@ -116,7 +117,7 @@
       var p = Math.min(1, g.t / APPROACH);
       AttackPatterns.updateApproach(g.enemies, p, g.body);
       updateAim();
-      if (AttackPatterns.shouldHidePreview(g.phase, g.enemies)) g.preview = 0;
+      AttackPatterns.applyFeedback(g);
       warnCores();
       if (g.t >= APPROACH) {
         AttackPatterns.lockAll(g.enemies);
@@ -128,6 +129,7 @@
 
     } else if (g.phase === "lock") {
       updateAim();
+      AttackPatterns.applyFeedback(g);
       warnCores();
       if (g.t >= g.cfg.lock) {
         g.phase = "fire";

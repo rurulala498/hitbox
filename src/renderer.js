@@ -57,14 +57,17 @@
         var rv = Math.max(0, Math.min(1, (elapsed - e.reveal) / 0.25));
         if (rv <= 0) continue;
         var jit = p > 0.85 ? (Math.random() - 0.5) * 1.6 : 0;
-        ctx.strokeStyle = COL.enemy;
-        ctx.globalAlpha = locked ? rv * (0.74 + 0.18 * lockPulse) : rv * (0.18 + 0.26 * p);
-        ctx.lineWidth = locked ? 2.2 + 0.8 * lockPulse : 1.1;
-        ctx.beginPath();
-        ctx.moveTo(viewX + jit, viewY);
-        ctx.lineTo(viewX + viewDx * FAR + jit, viewY + viewDy * FAR);
-        ctx.stroke();
-        if (!locked) AttackPatterns.drawApproachCue(ctx, e, g.time);
+        var patternAlpha = AttackPatterns.lineAlpha(e, g.phase, g.t, g.cfg.lock);
+        if (patternAlpha > 0) {
+          ctx.strokeStyle = COL.enemy;
+          ctx.globalAlpha = (locked ? rv * (0.74 + 0.18 * lockPulse) : rv * (0.18 + 0.26 * p)) * patternAlpha;
+          ctx.lineWidth = locked ? 2.2 + 0.8 * lockPulse : 1.1;
+          ctx.beginPath();
+          ctx.moveTo(viewX + jit, viewY);
+          ctx.lineTo(viewX + viewDx * FAR + jit, viewY + viewDy * FAR);
+          ctx.stroke();
+        }
+        AttackPatterns.drawCue(ctx, e, g.phase, g.t, g.cfg.lock, g.time);
       }
       ctx.setLineDash(SOLID_DASH);
       ctx.lineDashOffset = 0;
@@ -92,23 +95,40 @@
       var enemyY = en.viewY === undefined ? en.y : en.viewY;
       var enemyDx = en.viewDx === undefined ? en.dx : en.viewDx;
       var enemyDy = en.viewDy === undefined ? en.dy : en.viewDy;
+      var directionHidden = AttackPatterns.withholdsFeedback(en, g.phase, g.t, g.cfg.lock);
       var recoil = GameEffects.recoilLevel() * 4;
       ctx.save();
-      ctx.translate(enemyX - enemyDx * recoil, enemyY - enemyDy * recoil);
-      ctx.rotate(Math.atan2(enemyDy, enemyDx));
-      ctx.fillStyle = COL.enemy;
-      ctx.globalAlpha = g.phase === "approach" ? 0.6 : 1;
-      ctx.beginPath();
-      ctx.moveTo(11, 0);
-      ctx.lineTo(-7, 7);
-      ctx.lineTo(-7, -7);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = locked ? COL.hit : COL.enemy;
-      ctx.globalAlpha = locked ? 0.9 : 0.45;
-      ctx.beginPath();
-      ctx.arc(10.5, 0, locked ? 2.8 : 1.8, 0, TAU);
-      ctx.fill();
+      if (directionHidden) {
+        ctx.translate(enemyX, enemyY);
+        var memoryPulse = 0.5 + 0.5 * Math.abs(Math.sin(g.time * 8));
+        ctx.strokeStyle = COL.enemy;
+        ctx.globalAlpha = 0.42 + memoryPulse * 0.28;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(0, 0, 5 + memoryPulse * 2, 0, TAU);
+        ctx.stroke();
+        ctx.fillStyle = COL.enemy;
+        ctx.globalAlpha = 0.55;
+        ctx.beginPath();
+        ctx.arc(0, 0, 1.8, 0, TAU);
+        ctx.fill();
+      } else {
+        ctx.translate(enemyX - enemyDx * recoil, enemyY - enemyDy * recoil);
+        ctx.rotate(Math.atan2(enemyDy, enemyDx));
+        ctx.fillStyle = COL.enemy;
+        ctx.globalAlpha = g.phase === "approach" ? 0.6 : 1;
+        ctx.beginPath();
+        ctx.moveTo(11, 0);
+        ctx.lineTo(-7, 7);
+        ctx.lineTo(-7, -7);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = locked ? COL.hit : COL.enemy;
+        ctx.globalAlpha = locked ? 0.9 : 0.45;
+        ctx.beginPath();
+        ctx.arc(10.5, 0, locked ? 2.8 : 1.8, 0, TAU);
+        ctx.fill();
+      }
       ctx.restore();
     }
     ctx.globalAlpha = 1;
@@ -237,7 +257,8 @@
     GameEffects.drawWorld(ctx);
 
     // 조준 상태 표시 — 지금 발사되면 몇 점인지 / 빗나가는지
-    if (telegraph && !g.over) {
+    var hasFeedbackRay = AttackPatterns.hasFeedbackRay(g.enemies, g.phase, g.t, g.cfg.lock);
+    if (telegraph && !g.over && hasFeedbackRay) {
       var ay = b.y + BODY_R + 20;
       if (ay > H - 8) ay = b.y - BODY_R - 12;
       ctx.textAlign = "center";

@@ -88,6 +88,8 @@
       var c = g.cores[n], md = Infinity;
       for (var q = 0; q < g.enemies.length; q++) {
         var ee = g.enemies[q];
+        if (typeof AttackPatterns !== "undefined" &&
+            AttackPatterns.withholdsFeedback(ee, g.phase, g.t, g.cfg.lock)) continue;
         var distance = g.phase === "approach"
           ? AttackPatterns.displayRayDistance(c.x, c.y, ee)
           : rayDist(c.x, c.y, ee.ox, ee.oy, ee.dx, ee.dy);

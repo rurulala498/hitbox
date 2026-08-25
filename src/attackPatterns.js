@@ -6,9 +6,15 @@
     var FIXED = "fixed";
     var SWEEP = "sweep";
     var TRACKING_LOCK = "tracking_lock";
+    var FLASH_MEMORY = "flash_memory";
     var SWEEP_MIN = 25 * Math.PI / 180;
     var SWEEP_MAX = 45 * Math.PI / 180;
     var TRACK_END = 0.55;
+    var MEMORY_RATIO = 0.38;
+    var MEMORY_MIN = 0.38;
+    var MEMORY_MAX = 0.55;
+    var MEMORY_FADE = 0.12;
+    var feedbackRays = [];
 
     function clamp01(value) {
       return Math.max(0, Math.min(1, value));
@@ -28,10 +34,11 @@
     }
 
     function policyForWave(wave) {
-      if (wave <= 3) return { fixed: 1, sweep: 0, tracking: 0, maxSpecial: 0 };
-      if (wave <= 5) return { fixed: 0.75, sweep: 0.25, tracking: 0, maxSpecial: 1 };
-      if (wave <= 9) return { fixed: 0.56, sweep: 0.27, tracking: 0.17, maxSpecial: 2 };
-      return { fixed: 0.42, sweep: 0.33, tracking: 0.25, maxSpecial: 3 };
+      if (wave <= 3) return { fixed: 1, sweep: 0, tracking: 0, flash: 0, maxSpecial: 0, maxFlash: 0 };
+      if (wave <= 5) return { fixed: 0.75, sweep: 0.25, tracking: 0, flash: 0, maxSpecial: 1, maxFlash: 0 };
+      if (wave <= 7) return { fixed: 0.56, sweep: 0.27, tracking: 0.17, flash: 0, maxSpecial: 2, maxFlash: 0 };
+      if (wave <= 11) return { fixed: 0.51, sweep: 0.23, tracking: 0.16, flash: 0.10, maxSpecial: 2, maxFlash: 1 };
+      return { fixed: 0.40, sweep: 0.23, tracking: 0.20, flash: 0.17, maxSpecial: 3, maxFlash: 2 };
     }
 
     function initializeRay(ray, type, random) {
@@ -64,17 +71,22 @@
       }
 
       var special = 0;
+      var flash = 0;
       var selectedIndices = [];
       var selectedTypes = [];
       for (i = 0; i < indices.length && special < policy.maxSpecial; i++) {
         var roll = random();
         var type = FIXED;
-        if (roll >= policy.fixed && roll < policy.fixed + policy.sweep) type = SWEEP;
-        else if (roll >= policy.fixed + policy.sweep) type = TRACKING_LOCK;
+        if (roll < policy.fixed) type = FIXED;
+        else if (roll < policy.fixed + policy.sweep) type = SWEEP;
+        else if (roll < policy.fixed + policy.sweep + policy.tracking) type = TRACKING_LOCK;
+        else type = FLASH_MEMORY;
+        if (type === FLASH_MEMORY && flash >= policy.maxFlash) type = FIXED;
         if (type !== FIXED) {
           selectedIndices.push(indices[i]);
           selectedTypes.push(type);
           special++;
+          if (type === FLASH_MEMORY) flash++;
         }
       }
       for (i = 0; i < selectedIndices.length; i++) {
@@ -136,15 +148,92 @@
     }
 
     function isSpecial(ray) {
+      return ray.attackType === SWEEP || ray.attackType === TRACKING_LOCK || ray.attackType === FLASH_MEMORY;
+    }
+
+    function isMoving(ray) {
       return ray.attackType === SWEEP || ray.attackType === TRACKING_LOCK;
     }
 
     function shouldHidePreview(phase, rays) {
       if (phase !== "approach") return false;
       for (var i = 0; i < rays.length; i++) {
-        if (isSpecial(rays[i])) return true;
+        if (isMoving(rays[i])) return true;
       }
       return false;
+    }
+
+    function memoryGap(lockDuration) {
+      return Math.min(MEMORY_MAX, Math.max(MEMORY_MIN, lockDuration * MEMORY_RATIO));
+    }
+
+    function memoryFadeStart(lockDuration) {
+      return lockDuration - memoryGap(lockDuration);
+    }
+
+    function getDisplayState(ray, phase, phaseTime, lockDuration) {
+      if (ray.attackType !== FLASH_MEMORY || phase === "approach") return "visible";
+      if (phase !== "lock") return phase === "fire" ? "hidden" : "visible";
+      var fadeStart = memoryFadeStart(lockDuration);
+      if (phaseTime < fadeStart) return "visible";
+      if (phaseTime < fadeStart + MEMORY_FADE) return "fading";
+      return "hidden";
+    }
+
+    function lineAlpha(ray, phase, phaseTime, lockDuration) {
+      var state = getDisplayState(ray, phase, phaseTime, lockDuration);
+      if (state === "visible") return 1;
+      if (state === "hidden") return 0;
+      return clamp01(1 - (phaseTime - memoryFadeStart(lockDuration)) / MEMORY_FADE);
+    }
+
+    function withholdsFeedback(ray, phase, phaseTime, lockDuration) {
+      return ray.attackType === FLASH_MEMORY && getDisplayState(ray, phase, phaseTime, lockDuration) !== "visible";
+    }
+
+    function hasFeedbackRay(rays, phase, phaseTime, lockDuration) {
+      for (var i = 0; i < rays.length; i++) {
+        if (!withholdsFeedback(rays[i], phase, phaseTime, lockDuration)) return true;
+      }
+      return false;
+    }
+
+    function applyFeedback(game) {
+      if (shouldHidePreview(game.phase, game.enemies)) {
+        game.preview = 0;
+        return;
+      }
+      if (game.phase !== "lock") return;
+      var withheld = false;
+      feedbackRays.length = 0;
+      for (var i = 0; i < game.enemies.length; i++) {
+        var ray = game.enemies[i];
+        if (withholdsFeedback(ray, game.phase, game.t, game.cfg.lock)) withheld = true;
+        else feedbackRays.push(ray);
+      }
+      if (!withheld) return;
+      if (feedbackRays.length === 0) {
+        game.aim = 0;
+        game.preview = 0;
+        return;
+      }
+      var shot = evaluateShot(game.body, game.cores, feedbackRays);
+      game.aim = shot.absorbed;
+      game.preview = shot.success ? shot.score : 0;
+    }
+
+    function reset() {
+      feedbackRays.length = 0;
+    }
+
+    function timingForLock(lockDuration) {
+      var gap = memoryGap(lockDuration);
+      return {
+        lock: lockDuration,
+        visible: lockDuration - gap,
+        fade: MEMORY_FADE,
+        hidden: gap - MEMORY_FADE
+      };
     }
 
     function displayRayDistance(px, py, ray) {
@@ -155,7 +244,7 @@
       return rayDist(px, py, x, y, dx, dy);
     }
 
-    function drawApproachCue(ctx, ray, time) {
+    function drawCue(ctx, ray, phase, phaseTime, lockDuration, time) {
       if (!isSpecial(ray)) return;
       var x = ray.viewX, y = ray.viewY;
       var dx = ray.viewDx, dy = ray.viewDy;
@@ -167,6 +256,7 @@
       ctx.setLineDash([]);
 
       if (ray.attackType === SWEEP) {
+        if (phase !== "approach") { ctx.restore(); return; }
         var a = ray.viewAngle;
         var sign = ray.patternOffset < 0 ? -1 : 1;
         ctx.beginPath();
@@ -177,7 +267,8 @@
         ctx.beginPath();
         ctx.arc(ax, ay, 2.1, 0, TAU);
         ctx.fill();
-      } else {
+      } else if (ray.attackType === TRACKING_LOCK) {
+        if (phase !== "approach") { ctx.restore(); return; }
         ctx.beginPath();
         ctx.arc(x, y, 14, -0.55, 0.55);
         ctx.stroke();
@@ -188,6 +279,18 @@
         ctx.beginPath();
         ctx.arc(x + dx * travel, y + dy * travel, 2, 0, TAU);
         ctx.fill();
+      } else {
+        var state = getDisplayState(ray, phase, phaseTime, lockDuration);
+        var pulse = 0.5 + 0.5 * Math.abs(Math.sin(time * 7));
+        var size = state === "visible" ? 6 : 4.5;
+        ctx.globalAlpha = state === "visible" ? 0.52 + pulse * 0.28 : 0.34 + pulse * 0.22;
+        ctx.translate(x, y);
+        ctx.rotate(Math.PI / 4);
+        ctx.strokeRect(-size, -size, size * 2, size * 2);
+        ctx.rotate(-Math.PI / 4);
+        ctx.beginPath();
+        ctx.arc(0, 0, 10 + pulse * 3, 0, TAU);
+        ctx.stroke();
       }
       ctx.restore();
     }
@@ -196,13 +299,22 @@
       FIXED: FIXED,
       SWEEP: SWEEP,
       TRACKING_LOCK: TRACKING_LOCK,
+      FLASH_MEMORY: FLASH_MEMORY,
       TRACK_END: TRACK_END,
+      MEMORY_FADE: MEMORY_FADE,
       policyForWave: policyForWave,
       assign: assign,
       updateApproach: updateApproach,
       lockAll: lockAll,
       shouldHidePreview: shouldHidePreview,
+      getDisplayState: getDisplayState,
+      lineAlpha: lineAlpha,
+      withholdsFeedback: withholdsFeedback,
+      hasFeedbackRay: hasFeedbackRay,
+      applyFeedback: applyFeedback,
+      timingForLock: timingForLock,
+      reset: reset,
       displayRayDistance: displayRayDistance,
-      drawApproachCue: drawApproachCue
+      drawCue: drawCue
     };
   })();

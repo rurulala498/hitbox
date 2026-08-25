@@ -100,6 +100,7 @@
   }
 
   function showGameOver() {
+    AttackPatterns.reset();
     elOvScore.textContent = g.score;
     elOvSub.textContent = "웨이브 " + g.wave + " 도달 · 최고 " + g.best + "점";
     showScreen("over");

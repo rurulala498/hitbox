@@ -118,6 +118,7 @@
     var cfg = waveConfig(g.wave);
     g.cfg = cfg;
     var made = generateThreats(cfg, g.body);
+    AttackPatterns.reset();
     g.enemies = made.rays;
     AttackPatterns.assign(g.enemies, g.wave);
     g.sol = made.sol;

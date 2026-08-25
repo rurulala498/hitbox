@@ -9,6 +9,10 @@
 
 HITBOX는 HTML5 Canvas와 Vanilla JavaScript로 제작한 미니멀 네온 아케이드 게임입니다. 플레이어는 Cyan BODY를 움직여 공격선을 흡수하고, 마우스로 Yellow CORE를 배치해 위험선에서 보호해야 합니다.
 
+## 온라인 플레이
+
+[GitHub Pages에서 HITBOX 플레이](https://rurulala498.github.io/hitbox/)
+
 ## 플레이 방법
 
 - `WASD` 또는 방향키: BODY 이동

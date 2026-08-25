@@ -34,11 +34,24 @@
     }
 
     function policyForWave(wave) {
-      if (wave <= 3) return { fixed: 1, sweep: 0, tracking: 0, flash: 0, maxSpecial: 0, maxFlash: 0 };
-      if (wave <= 5) return { fixed: 0.75, sweep: 0.25, tracking: 0, flash: 0, maxSpecial: 1, maxFlash: 0 };
-      if (wave <= 7) return { fixed: 0.56, sweep: 0.27, tracking: 0.17, flash: 0, maxSpecial: 2, maxFlash: 0 };
-      if (wave <= 11) return { fixed: 0.51, sweep: 0.23, tracking: 0.16, flash: 0.10, maxSpecial: 2, maxFlash: 1 };
-      return { fixed: 0.40, sweep: 0.23, tracking: 0.20, flash: 0.17, maxSpecial: 3, maxFlash: 2 };
+      if (wave <= 3) return { fixed: 1, sweep: 0, tracking: 0, flash: 0, maxSpecial: 0, maxFlash: 0, maxComplexity: 0 };
+      if (wave <= 5) return { fixed: 0.75, sweep: 0.25, tracking: 0, flash: 0, maxSpecial: 1, maxFlash: 0, maxComplexity: 1 };
+      if (wave <= 7) return { fixed: 0.56, sweep: 0.27, tracking: 0.17, flash: 0, maxSpecial: 2, maxFlash: 0, maxComplexity: 2 };
+      if (wave <= 11) return { fixed: 0.51, sweep: 0.23, tracking: 0.16, flash: 0.10, maxSpecial: 2, maxFlash: 1, maxComplexity: 3 };
+      return { fixed: 0.40, sweep: 0.23, tracking: 0.20, flash: 0.17, maxSpecial: 3, maxFlash: 1, maxComplexity: 4 };
+    }
+
+    function complexityFor(type) {
+      if (type === FLASH_MEMORY) return 2;
+      if (type === SWEEP || type === TRACKING_LOCK) return 1;
+      return 0;
+    }
+
+    function firstAppearanceForWave(wave) {
+      if (wave === 4) return SWEEP;
+      if (wave === 6) return TRACKING_LOCK;
+      if (wave === 8) return FLASH_MEMORY;
+      return null;
     }
 
     function initializeRay(ray, type, random) {
@@ -63,6 +76,13 @@
       }
       if (policy.maxSpecial === 0) return rays;
 
+      var firstAppearance = firstAppearanceForWave(wave);
+      if (firstAppearance && rays.length > 0) {
+        var firstIndex = Math.floor(random() * rays.length);
+        initializeRay(rays[firstIndex], firstAppearance, random);
+        return rays;
+      }
+
       for (i = indices.length - 1; i > 0; i--) {
         var j = Math.floor(random() * (i + 1));
         var tmp = indices[i];
@@ -72,6 +92,7 @@
 
       var special = 0;
       var flash = 0;
+      var complexity = 0;
       var selectedIndices = [];
       var selectedTypes = [];
       for (i = 0; i < indices.length && special < policy.maxSpecial; i++) {
@@ -82,10 +103,12 @@
         else if (roll < policy.fixed + policy.sweep + policy.tracking) type = TRACKING_LOCK;
         else type = FLASH_MEMORY;
         if (type === FLASH_MEMORY && flash >= policy.maxFlash) type = FIXED;
+        if (complexity + complexityFor(type) > policy.maxComplexity) type = FIXED;
         if (type !== FIXED) {
           selectedIndices.push(indices[i]);
           selectedTypes.push(type);
           special++;
+          complexity += complexityFor(type);
           if (type === FLASH_MEMORY) flash++;
         }
       }
@@ -303,6 +326,7 @@
       TRACK_END: TRACK_END,
       MEMORY_FADE: MEMORY_FADE,
       policyForWave: policyForWave,
+      complexityFor: complexityFor,
       assign: assign,
       updateApproach: updateApproach,
       lockAll: lockAll,

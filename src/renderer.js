@@ -16,6 +16,8 @@
 
   /* ── 그리기 ──────────────────────────────── */
   var FAR = 1800;
+  var SOLID_DASH = [];
+  var APPROACH_DASH = [7, 9];
 
   // 웨이브 시작부터 발사까지의 예고 진행도 (0 → 1)
   function telegraphP() {
@@ -37,24 +39,30 @@
 
     var b = g.body, i;
     var telegraph = g.phase === "approach" || g.phase === "lock" || g.phase === "fire";
+    var locked = g.phase === "lock" || g.phase === "fire";
+    var lockPulse = locked ? 0.5 + 0.5 * Math.abs(Math.sin(g.time * 10)) : 0;
 
     // 조준선 — 웨이브 시작(approach)부터 보인다
     if (telegraph) {
       var p = telegraphP();
       var elapsed = g.phase === "approach" ? g.t : APPROACH + g.t;
+      ctx.setLineDash(locked ? SOLID_DASH : APPROACH_DASH);
+      ctx.lineDashOffset = locked ? 0 : -g.time * 12;
       for (i = 0; i < g.enemies.length; i++) {
         var e = g.enemies[i];
         var rv = Math.max(0, Math.min(1, (elapsed - e.reveal) / 0.25));
         if (rv <= 0) continue;
         var jit = p > 0.85 ? (Math.random() - 0.5) * 1.6 : 0;
         ctx.strokeStyle = COL.enemy;
-        ctx.globalAlpha = rv * (0.22 + 0.68 * p);
-        ctx.lineWidth = 1 + 2 * p;
+        ctx.globalAlpha = locked ? rv * (0.74 + 0.18 * lockPulse) : rv * (0.18 + 0.26 * p);
+        ctx.lineWidth = locked ? 2.2 + 0.8 * lockPulse : 1.1;
         ctx.beginPath();
         ctx.moveTo(e.x + jit, e.y);
         ctx.lineTo(e.x + e.dx * FAR + jit, e.y + e.dy * FAR);
         ctx.stroke();
       }
+      ctx.setLineDash(SOLID_DASH);
+      ctx.lineDashOffset = 0;
       ctx.globalAlpha = 1;
     }
 
@@ -85,6 +93,11 @@
       ctx.lineTo(-7, -7);
       ctx.closePath();
       ctx.fill();
+      ctx.fillStyle = locked ? COL.hit : COL.enemy;
+      ctx.globalAlpha = locked ? 0.9 : 0.45;
+      ctx.beginPath();
+      ctx.arc(10.5, 0, locked ? 2.8 : 1.8, 0, TAU);
+      ctx.fill();
       ctx.restore();
     }
     ctx.globalAlpha = 1;
@@ -98,10 +111,10 @@
       ctx.stroke();
     }
 
-    // 줄
-    ctx.strokeStyle = COL.tether;
+    // 줄 — 공격선보다 약하게 유지하되 위험한 코어의 연결 관계는 구분한다
     ctx.lineWidth = 1;
     for (i = 0; i < g.cores.length; i++) {
+      ctx.strokeStyle = g.cores[i].warn ? "rgba(226,75,74,0.20)" : "rgba(255,255,255,0.11)";
       ctx.beginPath();
       ctx.moveTo(b.x, b.y);
       ctx.lineTo(g.cores[i].x, g.cores[i].y);
@@ -110,48 +123,97 @@
 
     // 바디 (맞은 방향으로 찌그러짐 / 조준 여부에 따라 밝기 변화)
     var aimed = g.aim > 0;
-    var bodyCol = aimed ? COL.hit : COL.body;
+    var coreDanger = false;
+    for (i = 0; i < g.cores.length; i++) {
+      if (g.cores[i].warn) {
+        coreDanger = true;
+        break;
+      }
+    }
+    var bodyReady = aimed && !coreDanger && g.preview > 0;
+    var bodyCol = bodyReady ? COL.hit : COL.body;
     var sc = 1 - 0.18 * g.squash;
     ctx.save();
     ctx.translate(b.x, b.y);
     ctx.rotate(g.squashAng);
     ctx.scale(sc, 1 + (1 - sc) * 0.7);
     ctx.shadowColor = bodyCol;
-    ctx.shadowBlur = aimed ? 30 : 16;
+    ctx.shadowBlur = bodyReady ? Math.min(30, 18 + g.aim * 4) : 14;
     ctx.fillStyle = COL.body;
-    ctx.globalAlpha = aimed ? 0.3 : 0.14;
+    ctx.globalAlpha = bodyReady ? 0.26 : aimed ? 0.2 : 0.12;
     ctx.beginPath();
     ctx.arc(0, 0, BODY_R, 0, TAU);
     ctx.fill();
     ctx.globalAlpha = 1;
-    ctx.lineWidth = aimed ? 3.5 : 2;
+    ctx.lineWidth = bodyReady ? 3.4 : aimed ? 2.6 : 2;
     ctx.strokeStyle = bodyCol;
     ctx.beginPath();
     ctx.arc(0, 0, BODY_R, 0, TAU);
     ctx.stroke();
+
+    // 작은 내부 표식은 바디 중심을, 안쪽 눈금은 현재 맞은 공격선 수를 나타낸다
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = bodyCol;
+    ctx.globalAlpha = bodyReady ? 0.9 : 0.55;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(0, 0, 7, 0, TAU);
+    ctx.stroke();
+    ctx.fillStyle = bodyCol;
+    ctx.globalAlpha = bodyReady ? 1 : 0.75;
+    ctx.beginPath();
+    ctx.arc(0, 0, 1.8, 0, TAU);
+    ctx.fill();
+    if (aimed) {
+      var ticks = Math.min(g.aim, 12);
+      ctx.strokeStyle = coreDanger ? COL.body : COL.hit;
+      ctx.globalAlpha = coreDanger ? 0.45 : 0.95;
+      ctx.lineWidth = 2;
+      for (var ti = 0; ti < ticks; ti++) {
+        var ta = -Math.PI / 2 + (ti / ticks) * TAU;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(ta) * (BODY_R - 5), Math.sin(ta) * (BODY_R - 5));
+        ctx.lineTo(Math.cos(ta) * BODY_R, Math.sin(ta) * BODY_R);
+        ctx.stroke();
+      }
+    }
+    ctx.globalAlpha = 1;
     ctx.restore();
     ctx.shadowBlur = 0;
 
-    // 본체
+    // 코어 — 실제 반지름은 유지하고 외부 링과 표식으로 위험 상태만 강조한다
     for (i = 0; i < g.cores.length; i++) {
       var c = g.cores[i];
-      var danger = c.warn && Math.floor(g.time * 14) % 2 === 0;
-      ctx.fillStyle = danger ? COL.enemy : COL.core;
-      ctx.shadowColor = danger ? COL.enemy : COL.core;
-      ctx.shadowBlur = danger ? 16 : 10;
+      var dangerBlink = c.warn && Math.floor(g.time * 14) % 2 === 0;
+      ctx.fillStyle = dangerBlink ? COL.enemy : COL.core;
+      ctx.shadowColor = c.warn ? COL.enemy : COL.core;
+      ctx.shadowBlur = c.warn ? 16 : 10;
       ctx.beginPath();
       ctx.arc(c.x, c.y, CORE_R, 0, TAU);
       ctx.fill();
       ctx.shadowBlur = 0;
-      if (danger) {
+      ctx.strokeStyle = c.warn ? COL.enemy : COL.core;
+      ctx.globalAlpha = c.warn ? 0.95 : 0.5;
+      ctx.lineWidth = c.warn ? 2 : 1;
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, CORE_R + (c.warn ? 5 : 3), 0, TAU);
+      ctx.stroke();
+      ctx.fillStyle = c.warn ? COL.enemy : COL.hit;
+      ctx.globalAlpha = c.warn ? 1 : 0.75;
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, 1.2, 0, TAU);
+      ctx.fill();
+      if (c.warn) {
         ctx.strokeStyle = COL.enemy;
-        ctx.globalAlpha = 0.6;
-        ctx.lineWidth = 1;
+        ctx.globalAlpha = 0.9;
+        ctx.lineWidth = 1.5;
         ctx.beginPath();
-        ctx.arc(c.x, c.y, CORE_R + 6, 0, TAU);
+        ctx.moveTo(c.x - 3.5, c.y - 13);
+        ctx.lineTo(c.x, c.y - 16);
+        ctx.lineTo(c.x + 3.5, c.y - 13);
         ctx.stroke();
-        ctx.globalAlpha = 1;
       }
+      ctx.globalAlpha = 1;
     }
 
     // 조준 상태 표시 — 지금 발사되면 몇 점인지 / 빗나가는지
@@ -159,8 +221,11 @@
       var ay = b.y + BODY_R + 20;
       if (ay > H - 8) ay = b.y - BODY_R - 12;
       ctx.textAlign = "center";
-      ctx.font = "700 15px ui-sans-serif, system-ui, sans-serif";
+      ctx.font = "700 16px ui-sans-serif, system-ui, sans-serif";
       if (g.preview > 0) {
+        ctx.strokeStyle = COL.bg;
+        ctx.lineWidth = 4;
+        ctx.strokeText("+" + g.preview, b.x, ay);
         ctx.fillStyle = COL.hit;
         ctx.fillText("+" + g.preview, b.x, ay);
       } else if (!aimed) {

@@ -78,12 +78,14 @@
       ctx.stroke();
     }
     ctx.globalAlpha = 1;
+    GameEffects.drawFireLines(ctx, FAR);
 
     // 적 — 실제 발사 방향을 향한다
     for (i = 0; i < g.enemies.length; i++) {
       var en = g.enemies[i];
+      var recoil = GameEffects.recoilLevel() * 4;
       ctx.save();
-      ctx.translate(en.x, en.y);
+      ctx.translate(en.x - en.dx * recoil, en.y - en.dy * recoil);
       ctx.rotate(Math.atan2(en.dy, en.dx));
       ctx.fillStyle = COL.enemy;
       ctx.globalAlpha = g.phase === "approach" ? 0.6 : 1;
@@ -144,6 +146,14 @@
     ctx.beginPath();
     ctx.arc(0, 0, BODY_R, 0, TAU);
     ctx.fill();
+    var bodyFlash = GameEffects.bodyFlashLevel();
+    if (bodyFlash > 0) {
+      ctx.fillStyle = COL.hit;
+      ctx.globalAlpha = bodyFlash * 0.68;
+      ctx.beginPath();
+      ctx.arc(0, 0, BODY_R, 0, TAU);
+      ctx.fill();
+    }
     ctx.globalAlpha = 1;
     ctx.lineWidth = bodyReady ? 3.4 : aimed ? 2.6 : 2;
     ctx.strokeStyle = bodyCol;
@@ -215,6 +225,7 @@
       }
       ctx.globalAlpha = 1;
     }
+    GameEffects.drawWorld(ctx);
 
     // 조준 상태 표시 — 지금 발사되면 몇 점인지 / 빗나가는지
     if (telegraph && !g.over) {
@@ -256,6 +267,7 @@
       ctx.fillRect(0, 0, W, H);
       ctx.globalAlpha = 1;
     }
+    GameEffects.drawOverlay(ctx);
 
     // 화면(타이틀·랭킹·게임오버)이 떠 있을 때는 필드를 배경으로 눌러준다
     if (app.state !== "playing") {

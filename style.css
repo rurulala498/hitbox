@@ -44,6 +44,7 @@
     font: 500 14px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   }
   #stats { display: flex; flex-wrap: wrap; gap: 20px; }
+  #hud-actions { display: flex; align-items: center; gap: 8px; }
   #score  { color: var(--hit); }
   #lives  { color: var(--core); }
   #wave   { color: var(--body); }
@@ -121,6 +122,7 @@
   .btn.primary:hover { background: rgba(78, 205, 196, 0.26); }
   .btn:disabled { opacity: 0.5; cursor: default; }
   .hud-btn { padding: 6px 12px; font-size: 12px; }
+  #btn-audio[aria-pressed="true"] { color: #9ca3af; border-color: #374151; }
 
   .final { margin: 0; font: 800 clamp(38px, 10vw, 56px)/1 ui-sans-serif, system-ui, sans-serif; }
   .final small { font-size: 0.4em; font-weight: 600; color: #9ca3af; margin-left: 4px; }

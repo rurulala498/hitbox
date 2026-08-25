@@ -43,6 +43,13 @@
     }
 
     if (coreHit || absorbed === 0) {
+      if (coreHit) {
+        GameEffects.coreHit(g.cores, g.enemies);
+        GameAudio.coreHit();
+      } else {
+        GameEffects.miss(g.body);
+        GameAudio.miss();
+      }
       g.flash = 1;
       g.slow = 0.4;
       g.lives -= 1;
@@ -52,11 +59,17 @@
         g.over = true;
         g.overT = 0;
         pushBest(g.score);
+        GameEffects.gameOver();
+        GameAudio.gameOver();
       }
       g.phase = "fail";
       g.t = 0;
     } else {
       var gain = shot.score;
+      GameEffects.bodyHit(g.body, shot);
+      GameEffects.waveClear(g.wave);
+      GameAudio.bodyHit(absorbed);
+      GameAudio.waveClear();
       g.score += gain;
       pushBest(g.score);
       g.hitstop = Math.min(0.14, 0.06 + (absorbed - 1) * 0.02);

@@ -11,6 +11,14 @@
       if (e.key === "Enter") submitScore();   // 닉네임 입력 중에는 게임 키를 먹지 않는다
       return;
     }
+    if (e.key.toLowerCase() === "m") {
+      if (!e.repeat) {
+        GameAudio.toggleMuted();
+        syncAudioButton();
+      }
+      e.preventDefault();
+      return;
+    }
     // ESC 처리는 여기 한 곳에 모은다
     if (e.key === "Escape") {
       if (app.state === "playing") pauseGame();

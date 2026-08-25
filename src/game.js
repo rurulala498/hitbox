@@ -14,6 +14,8 @@
   }
 
   function startGame() {
+    GameAudio.unlock();
+    GameEffects.reset();
     g = newGame();
     setupWave();
     updateCores();
@@ -28,6 +30,11 @@
   elBtnClose.addEventListener("click", function () { showScreen("title"); });
   elBtnSkip.addEventListener("click", function () { showScreen("title"); });
   elBtnSubmit.addEventListener("click", submitScore);
+  elBtnAudio.addEventListener("click", function () {
+    elBtnAudio.blur();
+    GameAudio.toggleMuted();
+    syncAudioButton();
+  });
   // blur: 포커스가 남으면 재개 후 Space·Enter 로 다시 눌릴 수 있다
   elBtnPause.addEventListener("click", function () { elBtnPause.blur(); pauseGame(); });
   elBtnResume.addEventListener("click", resumeGame);
@@ -36,6 +43,7 @@
   /* ── 갱신 ────────────────────────────────── */
   function update(dt) {
     g.time += dt;
+    GameEffects.update(dt);
 
     for (var i = 0; i < g.ghosts.length; i++) g.ghosts[i].t += dt;
     g.ghosts = g.ghosts.filter(function (gh) { return gh.t < 0.2; });
@@ -87,12 +95,23 @@
       }
       updateAim();
       warnCores();
-      if (g.t >= APPROACH) { g.phase = "lock"; g.t = 0; }
+      if (g.t >= APPROACH) {
+        g.phase = "lock";
+        g.t = 0;
+        GameEffects.lock(g.enemies);
+        GameAudio.lock();
+      }
 
     } else if (g.phase === "lock") {
       updateAim();
       warnCores();
-      if (g.t >= g.cfg.lock) { g.phase = "fire"; g.t = 0; resolve(); }
+      if (g.t >= g.cfg.lock) {
+        g.phase = "fire";
+        g.t = 0;
+        GameEffects.fire(g.enemies);
+        GameAudio.fire(g.enemies.length);
+        resolve();
+      }
 
     } else if (g.phase === "fire") {
       if (g.t >= 0.25) { g.phase = "result"; g.t = 0; }
@@ -120,5 +139,6 @@
   // 부팅: 게임을 시작하지 않고 타이틀 화면부터 보여준다
   g = newGame();
   sync();
+  syncAudioButton();
   showScreen("title");
   requestAnimationFrame(loop);

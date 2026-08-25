@@ -71,7 +71,10 @@
       <span id="wave">웨이브 1</span>
       <span id="best">최고 0</span>
     </div>
-    <button id="btn-pause" class="btn hud-btn" type="button">‖ 일시정지</button>
+    <div id="hud-actions">
+      <button id="btn-audio" class="btn hud-btn" type="button" aria-pressed="false" title="M 키로 음소거">SFX ON</button>
+      <button id="btn-pause" class="btn hud-btn" type="button">‖ 일시정지</button>
+    </div>
   </div>
   <p id="help">WASD·방향키로 바디 이동 · 마우스로 본체 배치 — 붉은 조준선 위로 바디를 옮기고, 노란 본체는 선에서 떼어놓는다</p>
 </div>
@@ -80,6 +83,8 @@
 <script src="./src/ranking.js"></script>
 <script src="./src/geometry.js"></script>
 <script src="./src/state.js"></script>
+<script src="./src/effects.js"></script>
+<script src="./src/audio.js"></script>
 <script src="./src/waveGenerator.js"></script>
 <script src="./src/ui.js"></script>
 <script src="./src/collision.js"></script>

@@ -28,9 +28,16 @@
   var elOvScore   = document.getElementById("ov-score");
   var elOvSub     = document.getElementById("ov-sub");
   var elBtnPause  = document.getElementById("btn-pause");
+  var elBtnAudio  = document.getElementById("btn-audio");
   var elBtnResume = document.getElementById("btn-resume");
   var elBtnQuit   = document.getElementById("btn-quit");
   var elPzSub     = document.getElementById("pz-sub");
+
+  function syncAudioButton() {
+    var muted = GameAudio.isMuted();
+    elBtnAudio.textContent = muted ? "SFX OFF" : "SFX ON";
+    elBtnAudio.setAttribute("aria-pressed", muted ? "true" : "false");
+  }
 
   function showScreen(name) {
     app.state = name;

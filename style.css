@@ -123,6 +123,18 @@
   .btn:disabled { opacity: 0.5; cursor: default; }
   .hud-btn { padding: 6px 12px; font-size: 12px; }
   #btn-audio[aria-pressed="true"] { color: #9ca3af; border-color: #374151; }
+  .tutorial-skip {
+    border: 0;
+    padding: 2px 4px;
+    background: transparent;
+    color: #6b7280;
+    font: 500 11px/1.2 inherit;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+  }
+  .tutorial-skip:hover { color: #9ca3af; }
+  .tutorial-skip:focus-visible { outline: 1px solid var(--body); outline-offset: 3px; }
 
   .final { margin: 0; font: 800 clamp(38px, 10vw, 56px)/1 ui-sans-serif, system-ui, sans-serif; }
   .final small { font-size: 0.4em; font-weight: 600; color: #9ca3af; margin-left: 4px; }

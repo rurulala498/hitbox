@@ -9,13 +9,15 @@
   function sync() {
     elScore.textContent = g.score;
     elLives.textContent = "목숨 " + (g.lives > 0 ? "●".repeat(g.lives) : "—");
-    elWave.textContent = "웨이브 " + g.wave;
+    elWave.textContent = Tutorial.isActive() ? Tutorial.hudLabel() : "웨이브 " + g.wave;
     elBest.textContent = "최고 " + g.best;
   }
 
   /* ── 화면 전환 ───────────────────────────── */
   var elOverlay   = document.getElementById("overlay");
   var elBtnStart  = document.getElementById("btn-start");
+  var elBtnHowTo  = document.getElementById("btn-howto");
+  var elBtnTutorialSkip = document.getElementById("btn-tutorial-skip");
   var elBtnRanks  = document.getElementById("btn-ranks");
   var elBtnClose  = document.getElementById("btn-rank-close");
   var elBtnSubmit = document.getElementById("btn-submit");
@@ -39,6 +41,10 @@
     elBtnAudio.setAttribute("aria-pressed", muted ? "true" : "false");
   }
 
+  function syncTutorialButtons() {
+    elBtnTutorialSkip.hidden = Tutorial.isCompleted();
+  }
+
   function showScreen(name) {
     app.state = name;
     elOverlay.dataset.screen = name;
@@ -50,6 +56,7 @@
       elBtnSubmit.disabled = false;
       setTimeout(function () { elNick.focus(); }, 0);
     } else if (name === "title") {
+      syncTutorialButtons();
       setTimeout(function () { elBtnStart.focus(); }, 0);
     } else if (name === "paused") {
       setTimeout(function () { elBtnResume.focus(); }, 0);
@@ -83,7 +90,7 @@
      loop() 는 매 프레임 last 를 갱신하므로 재개 시 dt 급증도 없다. */
   function pauseGame() {
     if (app.state !== "playing") return;
-    elPzSub.textContent = g.score + "점 · 웨이브 " + g.wave;
+    elPzSub.textContent = Tutorial.isActive() ? Tutorial.hudLabel() : g.score + "점 · 웨이브 " + g.wave;
     showScreen("paused");
   }
 

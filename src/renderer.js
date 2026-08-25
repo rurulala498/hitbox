@@ -268,6 +268,7 @@
       ctx.globalAlpha = 1;
     }
     GameEffects.drawOverlay(ctx);
+    Tutorial.draw(ctx);
 
     // 화면(타이틀·랭킹·게임오버)이 떠 있을 때는 필드를 배경으로 눌러준다
     if (app.state !== "playing") {

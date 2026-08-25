@@ -13,9 +13,10 @@
     });
   }
 
-  function startGame() {
+  function startRegularGame() {
     GameAudio.unlock();
     GameEffects.reset();
+    Tutorial.stop();
     g = newGame();
     setupWave();
     updateCores();
@@ -24,8 +25,29 @@
     showScreen("playing");
   }
 
+  function startTutorialGame() {
+    GameAudio.unlock();
+    GameEffects.reset();
+    g = newGame();
+    Tutorial.start();
+    sync();
+    showScreen("playing");
+  }
+
+  function startGame() {
+    if (Tutorial.shouldRun()) startTutorialGame();
+    else startRegularGame();
+  }
+
+  function skipTutorialGame() {
+    Tutorial.markCompleted();
+    startRegularGame();
+  }
+
   elBtnStart.addEventListener("click", startGame);
   elBtnAgain.addEventListener("click", startGame);
+  elBtnHowTo.addEventListener("click", startTutorialGame);
+  elBtnTutorialSkip.addEventListener("click", skipTutorialGame);
   elBtnRanks.addEventListener("click", function () { openRanks(null); });
   elBtnClose.addEventListener("click", function () { showScreen("title"); });
   elBtnSkip.addEventListener("click", function () { showScreen("title"); });
@@ -38,7 +60,7 @@
   // blur: 포커스가 남으면 재개 후 Space·Enter 로 다시 눌릴 수 있다
   elBtnPause.addEventListener("click", function () { elBtnPause.blur(); pauseGame(); });
   elBtnResume.addEventListener("click", resumeGame);
-  elBtnQuit.addEventListener("click", function () { showScreen("title"); });
+  elBtnQuit.addEventListener("click", function () { Tutorial.stop(); showScreen("title"); });
 
   /* ── 갱신 ────────────────────────────────── */
   function update(dt) {
@@ -84,6 +106,11 @@
 
     updateCores();
     g.t += sdt;
+
+    if (Tutorial.isActive()) {
+      if (Tutorial.update(sdt)) startRegularGame();
+      return;
+    }
 
     if (g.phase === "approach") {
       var p = Math.min(1, g.t / APPROACH);

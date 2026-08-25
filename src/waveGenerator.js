@@ -121,6 +121,7 @@
     AttackPatterns.reset();
     g.enemies = made.rays;
     AttackPatterns.assign(g.enemies, g.wave);
+    if (GameEffects.challengeStart) GameEffects.challengeStart(AttackPatterns.challengeForWave(g.wave));
     g.sol = made.sol;
     if (DEBUG) console.log("wave", g.wave, "rays", made.rays.length, "tries", made.tries);
 

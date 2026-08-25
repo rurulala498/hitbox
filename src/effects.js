@@ -14,6 +14,7 @@
     var fireT = 0, fireD = 0.10;
     var failT = 0, failD = 0.32, failKind = "";
     var waveT = 0, waveD = 0.45, waveLabel = "";
+    var challengeT = 0, challengeD = 0.68, challengeLabel = "";
     var gameOverT = 0, gameOverD = 0.8;
     var SOLID = [], BROKEN = [4, 4];
 
@@ -53,6 +54,8 @@
       failKind = "";
       waveT = 0;
       waveLabel = "";
+      challengeT = 0;
+      challengeLabel = "";
       gameOverT = 0;
     }
 
@@ -62,6 +65,8 @@
       fireT = Math.max(0, fireT - dt);
       failT = Math.max(0, failT - dt);
       waveT = Math.max(0, waveT - dt);
+      challengeT = Math.max(0, challengeT - dt);
+      if (challengeT === 0) challengeLabel = "";
       gameOverT = Math.max(0, gameOverT - dt);
       if (fireT === 0) fireRays.length = 0;
 
@@ -134,6 +139,8 @@
     }
 
     function coreHit(cores, enemies) {
+      challengeT = 0;
+      challengeLabel = "";
       failKind = "core";
       failD = 0.32;
       failT = failD;
@@ -154,6 +161,8 @@
     }
 
     function miss(body) {
+      challengeT = 0;
+      challengeLabel = "";
       failKind = "miss";
       failD = 0.26;
       failT = failD;
@@ -166,7 +175,14 @@
       waveT = waveD;
     }
 
+    function challengeStart(challenge) {
+      challengeLabel = challenge ? challenge.label : "";
+      challengeT = challenge ? challengeD : 0;
+    }
+
     function gameOver() {
+      challengeT = 0;
+      challengeLabel = "";
       gameOverT = gameOverD;
     }
 
@@ -268,6 +284,23 @@
         ctx.textAlign = "center";
         ctx.fillText(waveLabel, W / 2, 44 - (1 - q) * 5);
       }
+      if (challengeT > 0) {
+        var challengeElapsed = challengeD - challengeT;
+        var challengeAlpha = Math.min(1, challengeElapsed / 0.1) * Math.min(1, challengeT / 0.18);
+        var challengePulse = 0.5 + 0.5 * Math.sin(challengeElapsed * 18);
+        ctx.strokeStyle = COL.body;
+        ctx.globalAlpha = challengeAlpha * (0.12 + challengePulse * 0.08);
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(12, 12, W - 24, H - 24);
+        ctx.textAlign = "center";
+        ctx.fillStyle = COL.body;
+        ctx.globalAlpha = challengeAlpha * 0.92;
+        ctx.font = "700 11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+        ctx.fillText("CHALLENGE", W / 2, 30);
+        ctx.fillStyle = COL.hit;
+        ctx.font = "700 14px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+        ctx.fillText(challengeLabel, W / 2, 48);
+      }
       ctx.restore();
     }
 
@@ -281,6 +314,8 @@
         fire: fireT,
         fail: failT,
         wave: waveT,
+        challenge: challengeT,
+        challengeLabel: challengeLabel,
         gameOver: gameOverT,
         maxParticles: MAX_PARTICLES
       };
@@ -295,6 +330,7 @@
       coreHit: coreHit,
       miss: miss,
       waveClear: waveClear,
+      challengeStart: challengeStart,
       gameOver: gameOver,
       bodyFlashLevel: bodyFlashLevel,
       recoilLevel: recoilLevel,

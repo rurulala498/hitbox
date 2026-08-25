@@ -7,6 +7,12 @@
     var SWEEP = "sweep";
     var TRACKING_LOCK = "tracking_lock";
     var FLASH_MEMORY = "flash_memory";
+    var CHALLENGES = [
+      { id: "sweep_focus", label: "SWEEP FOCUS" },
+      { id: "tracking_focus", label: "TRACKING FOCUS" },
+      { id: "memory_focus", label: "MEMORY FOCUS" },
+      { id: "mixed", label: "MIXED" }
+    ];
     var SWEEP_MIN = 25 * Math.PI / 180;
     var SWEEP_MAX = 45 * Math.PI / 180;
     var TRACK_END = 0.55;
@@ -54,6 +60,18 @@
       return null;
     }
 
+    function challengeForWave(wave) {
+      if (wave < 10 || wave % 5 !== 0) return null;
+      return CHALLENGES[((wave - 10) / 5) % CHALLENGES.length];
+    }
+
+    function challengeTypes(challenge) {
+      if (challenge.id === "sweep_focus") return [SWEEP, SWEEP];
+      if (challenge.id === "tracking_focus") return [TRACKING_LOCK, TRACKING_LOCK];
+      if (challenge.id === "memory_focus") return [FLASH_MEMORY];
+      return [FLASH_MEMORY, SWEEP, TRACKING_LOCK];
+    }
+
     function initializeRay(ray, type, random) {
       ray.attackType = type;
       ray.patternOffset = 0;
@@ -75,6 +93,32 @@
         indices.push(i);
       }
       if (policy.maxSpecial === 0) return rays;
+
+      var challenge = challengeForWave(wave);
+      if (challenge) {
+        for (i = indices.length - 1; i > 0; i--) {
+          var challengeJ = Math.floor(random() * (i + 1));
+          var challengeTmp = indices[i];
+          indices[i] = indices[challengeJ];
+          indices[challengeJ] = challengeTmp;
+        }
+        var candidates = challengeTypes(challenge);
+        var challengeSpecial = 0;
+        var challengeFlash = 0;
+        var challengeComplexity = 0;
+        for (i = 0; i < candidates.length && i < indices.length; i++) {
+          var candidate = candidates[i];
+          var candidateComplexity = complexityFor(candidate);
+          if (challengeSpecial >= policy.maxSpecial ||
+              (candidate === FLASH_MEMORY && challengeFlash >= policy.maxFlash) ||
+              challengeComplexity + candidateComplexity > policy.maxComplexity) continue;
+          initializeRay(rays[indices[i]], candidate, random);
+          challengeSpecial++;
+          challengeComplexity += candidateComplexity;
+          if (candidate === FLASH_MEMORY) challengeFlash++;
+        }
+        return rays;
+      }
 
       var firstAppearance = firstAppearanceForWave(wave);
       if (firstAppearance && rays.length > 0) {
@@ -327,6 +371,7 @@
       MEMORY_FADE: MEMORY_FADE,
       policyForWave: policyForWave,
       complexityFor: complexityFor,
+      challengeForWave: challengeForWave,
       assign: assign,
       updateApproach: updateApproach,
       lockAll: lockAll,

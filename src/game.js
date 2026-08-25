@@ -61,7 +61,7 @@
   // blur: 포커스가 남으면 재개 후 Space·Enter 로 다시 눌릴 수 있다
   elBtnPause.addEventListener("click", function () { elBtnPause.blur(); pauseGame(); });
   elBtnResume.addEventListener("click", resumeGame);
-  elBtnQuit.addEventListener("click", function () { Tutorial.stop(); AttackPatterns.reset(); showScreen("title"); });
+  elBtnQuit.addEventListener("click", function () { Tutorial.stop(); AttackPatterns.reset(); GameEffects.reset(); showScreen("title"); });
 
   /* ── 갱신 ────────────────────────────────── */
   function update(dt) {

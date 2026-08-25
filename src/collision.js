@@ -1,6 +1,8 @@
 "use strict";
 
   /* ── 조준 상태 ────────────────────────────── */
+  var FULL_ABSORB_BONUS_RATIO = 0.5;
+
   function evaluateShot(body, cores, enemies) {
     var absorbed = 0, coreHit = false, hx = 0, hy = 0;
     for (var i = 0; i < enemies.length; i++) {
@@ -13,11 +15,20 @@
         if (rayDist(c.x, c.y, e.ox, e.oy, e.dx, e.dy) < CORE_R + CORE_PAD) coreHit = true;
       }
     }
+    var success = !coreHit && absorbed > 0;
+    var totalRays = enemies.length;
+    var baseScore = absorbed * absorbed;
+    var fullAbsorb = success && absorbed === totalRays;
+    var fullAbsorbBonus = fullAbsorb ? Math.ceil(baseScore * FULL_ABSORB_BONUS_RATIO) : 0;
     return {
       absorbed: absorbed,
       coreHit: coreHit,
-      success: !coreHit && absorbed > 0,
-      score: absorbed * absorbed,
+      success: success,
+      baseScore: baseScore,
+      totalRays: totalRays,
+      fullAbsorb: fullAbsorb,
+      fullAbsorbBonus: fullAbsorbBonus,
+      score: baseScore + fullAbsorbBonus,
       hx: hx,
       hy: hy
     };
@@ -66,7 +77,7 @@
       g.t = 0;
     } else {
       var gain = shot.score;
-      GameEffects.bodyHit(g.body, shot);
+      GameEffects.bodyHit(g.body, shot, shot.fullAbsorb);
       GameEffects.waveClear(g.wave);
       GameAudio.bodyHit(absorbed);
       GameAudio.waveClear();
@@ -76,7 +87,7 @@
       g.shake = Math.min(14, 4 + (absorbed - 1) * 2.5);
       g.squash = 1;
       g.squashAng = Math.atan2(hy, hx);
-      g.popup = { text: "+" + gain, fail: false, t: 0 };
+      g.popup = { text: "+" + gain, label: shot.fullAbsorb ? "FULL ABSORB" : "", fail: false, t: 0 };
       g.phase = "result";
       g.t = 0;
     }

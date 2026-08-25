@@ -97,6 +97,10 @@
       updateAim();
       warnCores();
       if (stepIndex < 2) g.preview = 0;
+      else {
+        var setupShot = evaluateCurrentShot();
+        g.preview = setupShot.success ? setupShot.baseScore : 0;
+      }
       startBodyX = g.body.x;
       startBodyY = g.body.y;
       startMouseX = g.mouse.x;
@@ -182,6 +186,7 @@
       lastShot = evaluateCurrentShot();
       var warning = hasWarning();
       if (stepIndex < 2) g.preview = 0;
+      else g.preview = lastShot.success ? lastShot.baseScore : 0;
 
       var ready;
       if (stepIndex === 0) ready = lastShot.absorbed >= 1;

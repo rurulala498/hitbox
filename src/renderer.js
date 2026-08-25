@@ -258,6 +258,16 @@
 
     // 조준 상태 표시 — 지금 발사되면 몇 점인지 / 빗나가는지
     var hasFeedbackRay = AttackPatterns.hasFeedbackRay(g.enemies, g.phase, g.t, g.cfg.lock);
+    var fullAbsorbPreview = g.phase === "lock" && !Tutorial.isActive() &&
+      g.preview > 0 && g.aim === g.enemies.length;
+    if (fullAbsorbPreview) {
+      for (i = 0; i < g.enemies.length; i++) {
+        if (AttackPatterns.withholdsFeedback(g.enemies[i], g.phase, g.t, g.cfg.lock)) {
+          fullAbsorbPreview = false;
+          break;
+        }
+      }
+    }
     if (telegraph && !g.over && hasFeedbackRay) {
       var ay = b.y + BODY_R + 20;
       if (ay > H - 8) ay = b.y - BODY_R - 12;
@@ -269,6 +279,11 @@
         ctx.strokeText("+" + g.preview, b.x, ay);
         ctx.fillStyle = COL.hit;
         ctx.fillText("+" + g.preview, b.x, ay);
+        if (fullAbsorbPreview) {
+          ctx.font = "700 10px ui-sans-serif, system-ui, sans-serif";
+          ctx.fillStyle = COL.body;
+          ctx.fillText("FULL ABSORB", b.x, ay > b.y ? ay + 15 : ay - 17);
+        }
       } else if (!aimed) {
         ctx.fillStyle = COL.enemy;
         ctx.globalAlpha = 0.5 + 0.5 * Math.abs(Math.sin(g.time * 6));
@@ -284,7 +299,15 @@
       ctx.fillStyle = g.popup.fail ? COL.enemy : COL.hit;
       ctx.font = "600 20px ui-sans-serif, system-ui, sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText(g.popup.text, b.x, b.y - 40 - (1 - pq) * 22);
+      var popupY = b.y - 40 - (1 - pq) * 22;
+      if (g.popup.label) {
+        ctx.font = "700 12px ui-sans-serif, system-ui, sans-serif";
+        ctx.fillStyle = COL.body;
+        ctx.fillText(g.popup.label, b.x, popupY - 18);
+        ctx.font = "700 22px ui-sans-serif, system-ui, sans-serif";
+        ctx.fillStyle = COL.hit;
+      }
+      ctx.fillText(g.popup.text, b.x, popupY);
       ctx.globalAlpha = 1;
     }
 

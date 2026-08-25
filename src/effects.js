@@ -110,7 +110,7 @@
       }
     }
 
-    function bodyHit(body, shot) {
+    function bodyHit(body, shot, fullReward) {
       var hits = Math.max(1, shot.absorbed);
       var level = Math.min(4, hits);
       var count = Math.min(18, 4 + hits * 3);
@@ -121,6 +121,16 @@
       addRing("body", body.x, body.y, BODY_R, 43 + level * 5, 0.25 + level * 0.015, COL.hit, 0.95);
       if (hits >= 3) addRing("body", body.x, body.y, BODY_R + 4, 54 + level * 5, 0.34, COL.body, 0.55);
       burst(body.x, body.y, COL.body, count, 90 + level * 18, angle, Math.PI * 1.15);
+      if (fullReward) fullAbsorb(body, shot);
+    }
+
+    function fullAbsorb(body, shot) {
+      var mag = Math.hypot(shot.hx, shot.hy);
+      var angle = mag > 0.001 ? Math.atan2(shot.hy, shot.hx) + Math.PI : Math.random() * TAU;
+      bodyFlashD = Math.max(bodyFlashD, 0.21);
+      bodyFlashT = bodyFlashD;
+      addRing("full", body.x, body.y, BODY_R + 8, 72, 0.38, COL.hit, 0.9);
+      burst(body.x, body.y, COL.hit, 6, 150, angle, Math.PI * 0.9);
     }
 
     function coreHit(cores, enemies) {

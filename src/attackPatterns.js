@@ -242,7 +242,7 @@
       }
       var shot = evaluateShot(game.body, game.cores, feedbackRays);
       game.aim = shot.absorbed;
-      game.preview = shot.success ? shot.score : 0;
+      game.preview = shot.success ? shot.baseScore : 0;
     }
 
     function reset() {

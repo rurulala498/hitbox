@@ -26,3 +26,37 @@
     var d = Math.abs(a - b) % Math.PI;
     return d > Math.PI / 2 ? Math.PI - d : d;
   }
+
+  /* Aim Vector의 방향과 Core 간 회전 관계를 유지하면서 모든 Core 원이
+     Canvas 안에 들어오는 최대 길이로만 줄인다. */
+  function calculateBoundedCoreLayout(bx, by, aimX, aimY, requestedLength, coreAngles, coreRadius, width, height) {
+    var mag = Math.hypot(aimX, aimY);
+    if (mag <= 0 || requestedLength <= 0) {
+      return {
+        length: 0,
+        cores: coreAngles.map(function () { return { x: bx, y: by }; })
+      };
+    }
+
+    var ux = aimX / mag, uy = aimY / mag;
+    var length = requestedLength;
+    for (var i = 0; i < coreAngles.length; i++) {
+      var c = Math.cos(coreAngles[i]), s = Math.sin(coreAngles[i]);
+      var dx = ux * c - uy * s, dy = ux * s + uy * c;
+      if (dx > 1e-6) length = Math.min(length, (width - coreRadius - bx) / dx);
+      else if (dx < -1e-6) length = Math.min(length, (coreRadius - bx) / dx);
+      if (dy > 1e-6) length = Math.min(length, (height - coreRadius - by) / dy);
+      else if (dy < -1e-6) length = Math.min(length, (coreRadius - by) / dy);
+    }
+    length = Math.max(0, length);
+
+    var mx = length === mag ? aimX : ux * length;
+    var my = length === mag ? aimY : uy * length;
+    return {
+      length: length,
+      cores: coreAngles.map(function (a) {
+        var c = Math.cos(a), s = Math.sin(a);
+        return { x: bx + (mx * c - my * s), y: by + (mx * s + my * c) };
+      })
+    };
+  }

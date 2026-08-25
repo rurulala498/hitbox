@@ -160,10 +160,10 @@
       if (ay > H - 8) ay = b.y - BODY_R - 12;
       ctx.textAlign = "center";
       ctx.font = "700 15px ui-sans-serif, system-ui, sans-serif";
-      if (aimed) {
+      if (g.preview > 0) {
         ctx.fillStyle = COL.hit;
-        ctx.fillText("+" + (g.aim * g.aim), b.x, ay);
-      } else {
+        ctx.fillText("+" + g.preview, b.x, ay);
+      } else if (!aimed) {
         ctx.fillStyle = COL.enemy;
         ctx.globalAlpha = 0.5 + 0.5 * Math.abs(Math.sin(g.time * 6));
         ctx.fillText("미조준", b.x, ay);

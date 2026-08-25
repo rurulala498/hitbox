@@ -5,10 +5,11 @@
     var b = g.body;
     var mx = g.mouse.x - b.x, my = g.mouse.y - b.y;
     var len = Math.hypot(mx, my), L = g.cfg.L;
-    if (len > L && len > 0) { mx = (mx / len) * L; my = (my / len) * L; }
-    g.cores = g.cfg.cores.map(function (a) {
-      var c = Math.cos(a), s = Math.sin(a);
-      return { x: b.x + (mx * c - my * s), y: b.y + (mx * s + my * c), warn: 0 };
+    var layout = calculateBoundedCoreLayout(
+      b.x, b.y, mx, my, Math.min(len, L), g.cfg.cores, CORE_R, W, H
+    );
+    g.cores = layout.cores.map(function (c) {
+      return { x: c.x, y: c.y, warn: 0 };
     });
   }
 

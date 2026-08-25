@@ -36,7 +36,9 @@
     g.mouse.x = (cx - r.left) * (W / r.width);
     g.mouse.y = (cy - r.top) * (H / r.height);
   }
-  canvas.addEventListener("mousemove", function (e) { toCanvas(e.clientX, e.clientY); });
+  window.addEventListener("mousemove", function (e) {
+    if (app.state === "playing") toCanvas(e.clientX, e.clientY);
+  });
   function onTouch(e) {
     if (!e.touches[0]) return;
     toCanvas(e.touches[0].clientX, e.touches[0].clientY);

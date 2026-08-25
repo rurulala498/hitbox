@@ -59,11 +59,11 @@
       var ux = Math.cos(phi), uy = Math.sin(phi);
       for (var ri = 0; ri < R_RATIOS.length; ri++) {
         var len = cfg.L * R_RATIOS[ri];
-        var mx = ux * len, my = uy * len, ok = true;
-        for (var i = 0; i < cores.length && ok; i++) {
-          // updateCores() 와 반드시 같은 식이어야 검증과 실제 플레이가 어긋나지 않는다
-          var c = Math.cos(cores[i]), sn = Math.sin(cores[i]);
-          var cx = P.x + (mx * c - my * sn), cy = P.y + (mx * sn + my * c);
+        // updateCores() 와 같은 경계 제한과 회전식을 사용한다
+        var layout = calculateBoundedCoreLayout(P.x, P.y, ux, uy, len, cores, CORE_R, W, H);
+        var ok = true;
+        for (var i = 0; i < layout.cores.length && ok; i++) {
+          var cx = layout.cores[i].x, cy = layout.cores[i].y;
           for (j = 0; j < rays.length; j++) {
             var r1 = rays[j];
             if (rayDist(cx, cy, r1.ox, r1.oy, r1.dx, r1.dy) < need) { ok = false; break; }
@@ -130,4 +130,5 @@
     g.ghosts = [];
     g.popup = null;
     g.aim = 0;
+    g.preview = 0;
   }

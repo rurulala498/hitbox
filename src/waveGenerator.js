@@ -119,6 +119,7 @@
     g.cfg = cfg;
     var made = generateThreats(cfg, g.body);
     g.enemies = made.rays;
+    AttackPatterns.assign(g.enemies, g.wave);
     g.sol = made.sol;
     if (DEBUG) console.log("wave", g.wave, "rays", made.rays.length, "tries", made.tries);
 

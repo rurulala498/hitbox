@@ -88,7 +88,10 @@
       var c = g.cores[n], md = Infinity;
       for (var q = 0; q < g.enemies.length; q++) {
         var ee = g.enemies[q];
-        md = Math.min(md, rayDist(c.x, c.y, ee.ox, ee.oy, ee.dx, ee.dy));
+        var distance = g.phase === "approach"
+          ? AttackPatterns.displayRayDistance(c.x, c.y, ee)
+          : rayDist(c.x, c.y, ee.ox, ee.oy, ee.dx, ee.dy);
+        md = Math.min(md, distance);
       }
       c.warn = md < WARN_DIST ? 1 : 0;
     }

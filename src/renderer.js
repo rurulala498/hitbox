@@ -50,6 +50,10 @@
       ctx.lineDashOffset = locked ? 0 : -g.time * 12;
       for (i = 0; i < g.enemies.length; i++) {
         var e = g.enemies[i];
+        var viewX = e.viewX === undefined ? e.x : e.viewX;
+        var viewY = e.viewY === undefined ? e.y : e.viewY;
+        var viewDx = e.viewDx === undefined ? e.dx : e.viewDx;
+        var viewDy = e.viewDy === undefined ? e.dy : e.viewDy;
         var rv = Math.max(0, Math.min(1, (elapsed - e.reveal) / 0.25));
         if (rv <= 0) continue;
         var jit = p > 0.85 ? (Math.random() - 0.5) * 1.6 : 0;
@@ -57,9 +61,10 @@
         ctx.globalAlpha = locked ? rv * (0.74 + 0.18 * lockPulse) : rv * (0.18 + 0.26 * p);
         ctx.lineWidth = locked ? 2.2 + 0.8 * lockPulse : 1.1;
         ctx.beginPath();
-        ctx.moveTo(e.x + jit, e.y);
-        ctx.lineTo(e.x + e.dx * FAR + jit, e.y + e.dy * FAR);
+        ctx.moveTo(viewX + jit, viewY);
+        ctx.lineTo(viewX + viewDx * FAR + jit, viewY + viewDy * FAR);
         ctx.stroke();
+        if (!locked) AttackPatterns.drawApproachCue(ctx, e, g.time);
       }
       ctx.setLineDash(SOLID_DASH);
       ctx.lineDashOffset = 0;
@@ -83,10 +88,14 @@
     // 적 — 실제 발사 방향을 향한다
     for (i = 0; i < g.enemies.length; i++) {
       var en = g.enemies[i];
+      var enemyX = en.viewX === undefined ? en.x : en.viewX;
+      var enemyY = en.viewY === undefined ? en.y : en.viewY;
+      var enemyDx = en.viewDx === undefined ? en.dx : en.viewDx;
+      var enemyDy = en.viewDy === undefined ? en.dy : en.viewDy;
       var recoil = GameEffects.recoilLevel() * 4;
       ctx.save();
-      ctx.translate(en.x - en.dx * recoil, en.y - en.dy * recoil);
-      ctx.rotate(Math.atan2(en.dy, en.dx));
+      ctx.translate(enemyX - enemyDx * recoil, enemyY - enemyDy * recoil);
+      ctx.rotate(Math.atan2(enemyDy, enemyDx));
       ctx.fillStyle = COL.enemy;
       ctx.globalAlpha = g.phase === "approach" ? 0.6 : 1;
       ctx.beginPath();

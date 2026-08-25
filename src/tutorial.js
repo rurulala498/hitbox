@@ -36,6 +36,7 @@
       ray.sx = ray.ox;
       ray.sy = ray.oy;
       ray.reveal = 0;
+      ray.attackType = "fixed";
       return ray;
     }
 

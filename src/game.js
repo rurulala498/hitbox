@@ -114,15 +114,12 @@
 
     if (g.phase === "approach") {
       var p = Math.min(1, g.t / APPROACH);
-      var e2 = 1 - Math.pow(1 - p, 3);
-      for (var k = 0; k < g.enemies.length; k++) {
-        var en = g.enemies[k];
-        en.x = en.sx + (en.ox - en.sx) * e2;
-        en.y = en.sy + (en.oy - en.sy) * e2;
-      }
+      AttackPatterns.updateApproach(g.enemies, p, g.body);
       updateAim();
+      if (AttackPatterns.shouldHidePreview(g.phase, g.enemies)) g.preview = 0;
       warnCores();
       if (g.t >= APPROACH) {
+        AttackPatterns.lockAll(g.enemies);
         g.phase = "lock";
         g.t = 0;
         GameEffects.lock(g.enemies);
